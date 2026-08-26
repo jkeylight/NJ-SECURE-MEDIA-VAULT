@@ -2,6 +2,7 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Transform } from 'stream';
+import * as sodium from 'sodium-native';
 
 export class EncryptionManager {
   private static instance: EncryptionManager;
@@ -17,9 +18,20 @@ export class EncryptionManager {
   }
 
   setMasterKey(key: Buffer) {
-    this.masterKey = key;
+    // Copy key into securely allocated memory buffer
+    this.masterKey = sodium.sodium_malloc(key.length);
+    key.copy(this.masterKey);
+    // Erase the original passed key buffer if possible
+    sodium.sodium_memzero(key);
   }
   
+  clearMasterKey() {
+    if (this.masterKey) {
+      sodium.sodium_memzero(this.masterKey);
+      this.masterKey = null;
+    }
+  }
+
   getSessionKey(): Buffer | null {
     return this.masterKey;
   }

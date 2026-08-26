@@ -4,6 +4,8 @@ import { app } from 'electron';
 import * as fs from 'fs';
 import * as path from 'path';
 
+import { EncryptionManager } from './encryption';
+
 export class AuthManager {
   private static instance: AuthManager;
   private masterPasswordHash: string | null = null;
@@ -119,5 +121,6 @@ export class AuthManager {
   logout() {
     this.isAuthenticated = false;
     this.sessionKey = null;
+    EncryptionManager.getInstance().clearMasterKey();
   }
 }

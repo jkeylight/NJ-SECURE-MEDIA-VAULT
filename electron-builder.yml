@@ -303,3 +303,8 @@ Your Secure Media Vault is ready to:
 
 Just run the commands above to build and use it! 🚀
 
+
+publish:
+  provider: github
+  owner: jkeylight
+  repo: NJ-SECURE-MEDIA-VAULT
