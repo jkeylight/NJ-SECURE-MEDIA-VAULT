@@ -166,3 +166,45 @@ Strict Red → Green → Refactor methodology. Every test is logged with forensi
 - **Execution Result:** ✅ PASS (77/77 existing tests + build verified)
 - **Coverage Impact:** Download persistence layer fully integrated
 - **Refactor Notes:** Added getHistory/getStats IPC handlers. Updated downloadStore to load from SQLite on mount. DownloadQueue now shows history with retry button for failed downloads.
+
+
+## Security Hardening Test Cycles — 2026-08-30
+
+### Test Cycle: Hardened Auth Suite (full rewrite)
+- **Objective:** Prove there is NO default credential and that enrollment is mandatory.
+- **Suites/Cases:**
+  1. Singleton returns the same instance. [PASS]
+  2. Fresh vault reports not enrolled; login rejected before enrollment. [PASS]
+  3. Weak (<12 char) and empty enrollment inputs rejected. [PASS]
+  4. Enrollment persists verifier + unique 32-byte salt; key wired to DB encryption. [PASS]
+  5. Double enrollment refused. [PASS]
+  6. Two vaults enrolled with the SAME password use different salts/hashes. [PASS]
+  7. Correct password authenticates; wrong password reports attempts remaining. [PASS]
+  8. Account locks after 5 consecutive failures; successful login resets counter. [PASS]
+  9. Logout clears session key and DB key. [PASS]
+  10. Manager restart reloads enrollment; original password still authenticates. [PASS]
+  11. Plaintext password never written to disk. [PASS]
+- **Result:** Suite rewritten; all previous hardcoded-password-dependent tests replaced. No `21-12-1974` reference remains in source.
+
+### Test Cycle: Recovery Phrase Length & Salt Preservation
+- **Objective:** Align tests/docs with actual phrase length and prove the backup is self-sufficient.
+- **Cases:**
+  1. `generateMnemonic(256)` produces 32 words (was wrongly asserted as 24). [FIXED -> PASS]
+  2. Generated phrase passes `bip39.validateMnemonic`. [PASS]
+  3. Recovery backup file contains BOTH the Argon2id verifier and the 32-byte salt. [NEW -> PASS]
+  4. Backup payload structure `{version, passwordHash, salt}` validated after decryption. [NEW -> PASS]
+- **Result:** 24-word -> 32-word alignment across `RecoveryMode.tsx`, docs, and TTD. Backup now stores the salt, closing the post-recovery lockout risk.
+
+### Test Cycle: Secrets Regression Scan (new suite `src/__tests__/regression/secrets.test.ts`)
+- **Objective:** Fail CI if hardening guarantees silently erode in future commits.
+- **Scans (run over the full `src/` tree on every test run):**
+  1. No hardcoded credentials/backdoors/fixed salts (`21-12-1974`, `HARDCODED_MASTER_PASSWORD`, `autoLogin()`, `nj-secure-media-vault-salt`, literal password values). [CLEAN]
+  2. No bare `console.*` logging in `src/main` (all error output must flow through the redacting logger). [CLEAN - zero occurrences]
+  3. No suspicious default-credential identifiers (`defaultPassword`, `fallbackPassword`, ...). [CLEAN]
+  4. Scanner only touches intended sources under `src/`. [PASS]
+- **Result:** Baseline green (68 source files scanned). Any future violation fails the suite immediately at the offending file:line.
+
+### Test Count / Coverage Note
+- Existing suites retained: encryption (AES-256-GCM round-trips, key management), secureDelete, download queue, scraper.
+- New/changed: auth (full rewrite), recovery (2 cases added + 1 fixed), secrets regression (new).
+- Integration gaps NOT yet covered by automation (require a Node toolchain + native binaries): full download-to-vault pipeline, `vault://` streaming playback, installer smoke test, cross-platform packaging. These remain manual until CI runs.

@@ -17,10 +17,6 @@ extraResources:
     to: "bin"
     filter:
       - "**/*"
-  - from: "node_modules/yt-dlp-wrap/bin"
-    to: "bin"
-    filter:
-      - "yt-dlp*"
 
 # ── Windows NSIS Installer ───────────────────────────────────────────
 win:

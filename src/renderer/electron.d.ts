@@ -3,6 +3,8 @@ export interface ElectronAPI {
     login: (password: string) => Promise<boolean>;
     logout: () => Promise<void>;
     isLoggedIn: () => Promise<boolean>;
+    isEnrolled: () => Promise<boolean>;
+    enroll: (password: string) => Promise<boolean>;
   };
   vault: {
     createFolder: (name: string, password?: string) => Promise<string>;
@@ -13,6 +15,10 @@ export interface ElectronAPI {
     getFile: (fileId: string) => Promise<any>;
     getThumbnail: (fileId: string) => Promise<any>;
     getStream: (fileId: string) => Promise<string>;
+    /** Verify keyed HMAC integrity of encrypted media at rest (whole vault if folderId omitted). */
+    verifyIntegrity: (folderId?: string) => Promise<{
+      total: number; ok: number; tampered: string[]; missing: string[]; unregistered: string[];
+    }>;
   };
   download: {
     add: (url: string, options: any) => Promise<string>;
@@ -45,6 +51,9 @@ export interface ElectronAPI {
     set: (key: string, value: any) => Promise<void>;
   };
   onAutoLocked: (callback: () => void) => void;
+  system: {
+    clearClipboard: () => Promise<boolean>;
+  };
   http: {
     download: (url: string, outputPath: string, options: any) => Promise<any>;
     getInfo: (url: string) => Promise<any>;

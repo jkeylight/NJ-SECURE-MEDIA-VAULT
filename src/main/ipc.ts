@@ -15,6 +15,8 @@ import { TemplateManager } from './templates/templateManager';
 import { ProjectManager } from './projects/projectManager';
 import { BrowserManager } from './browser/browserManager';
 import { CaptchaSolver } from './download/captchaSolver';
+import { logger } from './utils/logger';
+import { clearClipboardSecurely } from './utils/session';
 
 export class IPCHandlers {
   private authManager: AuthManager;
@@ -25,7 +27,10 @@ export class IPCHandlers {
   private aiTagger: AITagger;
   private recoveryManager: RecoveryManager;
 
-  constructor() {
+  private readonly onSessionReady?: () => void;
+
+  constructor(onSessionReady?: () => void) {
+    this.onSessionReady = onSessionReady;
     this.authManager = AuthManager.getInstance();
     this.vaultManager = VaultManager.getInstance();
     this.secureDeleteManager = SecureDeleteManager.getInstance();
@@ -52,7 +57,7 @@ export class IPCHandlers {
       try {
         return await CaptchaSolver.getInstance().solveRecaptcha(siteKey, pageUrl);
       } catch (err: any) {
-        console.error('captcha:solveRecaptcha error:', err);
+        logger.error('captcha:solveRecaptcha error:', err);
         return null;
       }
     });
@@ -61,15 +66,17 @@ export class IPCHandlers {
       try {
         return await CaptchaSolver.getInstance().solveImageCaptcha(base64Image);
       } catch (err: any) {
-        console.error('captcha:solveImage error:', err);
+        logger.error('captcha:solveImage error:', err);
         return null;
       }
     });
     ipcMain.handle('auth:login', async (event, password: string) => {
       try {
-        return await this.authManager.authenticate(password);
+        const ok = await this.authManager.authenticate(password);
+        if (ok) this.onSessionReady?.();
+        return ok;
       } catch (err: any) {
-        console.error('auth:login error:', err);
+        logger.error('auth:login error:', err);
         return false;
       }
     });
@@ -78,8 +85,9 @@ export class IPCHandlers {
       try {
         this.authManager.logout();
         this.vaultManager.lockAllFolders();
+        clearClipboardSecurely();   // wipe secrets that may have been copied out of the vault
       } catch (err: any) {
-        console.error('auth:logout error:', err);
+        logger.error('auth:logout error:', err);
       }
     });
 
@@ -91,11 +99,34 @@ export class IPCHandlers {
       }
     });
 
+    /** First run: has a master password been enrolled yet? Drives the UI. */
+    ipcMain.handle('auth:isEnrolled', () => {
+      try {
+        return this.authManager.isEnrolled();
+      } catch (err: any) {
+        logger.error('auth:isEnrolled error:', err);
+        return false;
+      }
+    });
+
+    /** First-run enrollment under a USER-CHOSEN master password. Never auto-enrolls
+     *  with a default credential. On success the DB key + vault are brought online. */
+    ipcMain.handle('auth:enroll', async (event, password: string) => {
+      try {
+        await this.authManager.enroll(password);
+        this.onSessionReady?.();
+        return true;
+      } catch (err: any) {
+        logger.error('auth:enroll error:', err);
+        return false;
+      }
+    });
+
     ipcMain.handle('vault:createFolder', async (event, name: string, password?: string) => {
       try {
         return await this.vaultManager.createEncryptedFolder(name, password);
       } catch (err: any) {
-        console.error('vault:createFolder error:', err);
+        logger.error('vault:createFolder error:', err);
         return null;
       }
     });
@@ -104,7 +135,7 @@ export class IPCHandlers {
       try {
         return await this.vaultManager.unlockFolder(folderId, password);
       } catch (err: any) {
-        console.error('vault:unlockFolder error:', err);
+        logger.error('vault:unlockFolder error:', err);
         return false;
       }
     });
@@ -113,7 +144,7 @@ export class IPCHandlers {
       try {
         this.vaultManager.lockFolder(folderId);
       } catch (err: any) {
-        console.error('vault:lockFolder error:', err);
+        logger.error('vault:lockFolder error:', err);
       }
     });
 
@@ -121,7 +152,7 @@ export class IPCHandlers {
       try {
         return await this.vaultManager.listFiles(folderId, mediaType as any);
       } catch (err: any) {
-        console.error('vault:listFiles error:', err);
+        logger.error('vault:listFiles error:', err);
         return [];
       }
     });
@@ -131,7 +162,7 @@ export class IPCHandlers {
         const db = DatabaseManager.getInstance().getDatabase();
         return db.prepare('SELECT * FROM folders').all();
       } catch (err: any) {
-        console.error('vault:listFolders error:', err);
+        logger.error('vault:listFolders error:', err);
         return [];
       }
     });
@@ -145,7 +176,7 @@ export class IPCHandlers {
         if (!fs.existsSync(file.file_path)) return null;
         return fs.readFileSync(file.file_path);
       } catch (err: any) {
-        console.error('vault:getFile error:', err);
+        logger.error('vault:getFile error:', err);
         return null;
       }
     });
@@ -195,7 +226,7 @@ export class IPCHandlers {
         }
         return await this.downloadQueueManager.addDownload(url, options);
       } catch (err: any) {
-        console.error('download:add error:', err);
+        logger.error('download:add error:', err);
         return null;
       }
     });
@@ -204,7 +235,7 @@ export class IPCHandlers {
       try {
         return await this.downloadQueueManager.addBulkDownloads(urls, options);
       } catch (err: any) {
-        console.error('download:addBulk error:', err);
+        logger.error('download:addBulk error:', err);
         return [];
       }
     });
@@ -213,7 +244,7 @@ export class IPCHandlers {
       try {
         this.downloadQueueManager.pauseDownload(downloadId);
       } catch (err: any) {
-        console.error('download:pause error:', err);
+        logger.error('download:pause error:', err);
       }
     });
 
@@ -221,7 +252,7 @@ export class IPCHandlers {
       try {
         this.downloadQueueManager.resumeDownload(downloadId);
       } catch (err: any) {
-        console.error('download:resume error:', err);
+        logger.error('download:resume error:', err);
       }
     });
 
@@ -229,7 +260,7 @@ export class IPCHandlers {
       try {
         this.downloadQueueManager.cancelDownload(downloadId);
       } catch (err: any) {
-        console.error('download:cancel error:', err);
+        logger.error('download:cancel error:', err);
       }
     });
 
@@ -261,7 +292,7 @@ export class IPCHandlers {
 
         return db.prepare(query).all(...params);
       } catch (err: any) {
-        console.error('download:getHistory error:', err);
+        logger.error('download:getHistory error:', err);
         return [];
       }
     });
@@ -280,7 +311,7 @@ export class IPCHandlers {
           totalSize: totalSize?.total || 0
         };
       } catch (err: any) {
-        console.error('download:getStats error:', err);
+        logger.error('download:getStats error:', err);
         return { total: 0, completed: 0, failed: 0, totalSize: 0 };
       }
     });
@@ -325,7 +356,7 @@ export class IPCHandlers {
       try {
         return await this.metadataScrubber.scanMetadata(filePath);
       } catch (err: any) {
-        console.error('metadata:scan error:', err);
+        logger.error('metadata:scan error:', err);
         return null;
       }
     });
@@ -341,7 +372,7 @@ export class IPCHandlers {
           backupEncrypted: true
         });
       } catch (err: any) {
-        console.error('metadata:scrub error:', err);
+        logger.error('metadata:scrub error:', err);
         return null;
       }
     });
@@ -359,7 +390,7 @@ export class IPCHandlers {
           backupEncrypted: true
         });
       } catch (err: any) {
-        console.error('metadata:bulkScrub error:', err);
+        logger.error('metadata:bulkScrub error:', err);
         return [];
       }
     });
@@ -368,7 +399,7 @@ export class IPCHandlers {
       try {
         return await this.aiTagger.tagImage(filePath);
       } catch (err: any) {
-        console.error('metadata:tagImage error:', err);
+        logger.error('metadata:tagImage error:', err);
         return [];
       }
     });
@@ -377,7 +408,7 @@ export class IPCHandlers {
       try {
         return await this.secureDeleteManager.secureDeleteFile(filePath, passes);
       } catch (err: any) {
-        console.error('delete:secure error:', err);
+        logger.error('delete:secure error:', err);
       }
     });
 
@@ -385,7 +416,7 @@ export class IPCHandlers {
       try {
         return await this.secureDeleteManager.secureDeleteFolder(folderPath, passes);
       } catch (err: any) {
-        console.error('delete:secureFolder error:', err);
+        logger.error('delete:secureFolder error:', err);
       }
     });
 
@@ -393,7 +424,7 @@ export class IPCHandlers {
       try {
         return await this.recoveryManager.generateRecoveryPhrase();
       } catch (err: any) {
-        console.error('recovery:generatePhrase error:', err);
+        logger.error('recovery:generatePhrase error:', err);
         return '';
       }
     });
@@ -402,7 +433,7 @@ export class IPCHandlers {
       try {
         return await this.recoveryManager.recoverWithPhrase(phrase);
       } catch (err: any) {
-        console.error('recovery:recover error:', err);
+        logger.error('recovery:recover error:', err);
         return false;
       }
     });
@@ -425,7 +456,31 @@ export class IPCHandlers {
           VALUES (?, ?)
         `).run(key, JSON.stringify(value));
       } catch (err: any) {
-        console.error('settings:set error:', err);
+        logger.error('settings:set error:', err);
+      }
+    });
+
+    // === Session / System Hygiene ===
+    ipcMain.handle('system:clearClipboard', () => {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const { clipboard } = require('electron');
+        clipboard.writeText('[Secure Media Vault] Clipboard cleared for your security');
+        return true;
+      } catch (err: any) {
+        logger.error('system:clearClipboard error:', err);
+        return false;
+      }
+    });
+
+    /** Re-compute keyed HMACs over every encrypted .dat and compare against the
+     *  integrity registry. Returns per-file tamper/missing/unregistered verdicts. */
+    ipcMain.handle('vault:verifyIntegrity', async (event, folderId?: string) => {
+      try {
+        return await this.vaultManager.verifyIntegrity(folderId);
+      } catch (err: any) {
+        logger.error('vault:verifyIntegrity error:', err);
+        return { total: 0, ok: 0, tampered: [] as string[], missing: [] as string[], unregistered: [] as string[] };
       }
     });
 
@@ -437,7 +492,7 @@ export class IPCHandlers {
           event.sender.send('http:progress', progress);
         });
       } catch (err: any) {
-        console.error('http:download error:', err);
+        logger.error('http:download error:', err);
         return null;
       }
     });
@@ -482,7 +537,7 @@ export class IPCHandlers {
         const registry = SocialDownloaderRegistry.getInstance();
         return await registry.extractMedia(url, cookies);
       } catch (err: any) {
-        console.error('social:extractMedia error:', err);
+        logger.error('social:extractMedia error:', err);
         return null;
       }
     });
@@ -506,7 +561,7 @@ export class IPCHandlers {
         });
         return await scraper.scrapeThread(url, options);
       } catch (err: any) {
-        console.error('forum:scrape error:', err);
+        logger.error('forum:scrape error:', err);
         return null;
       }
     });

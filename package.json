@@ -8,33 +8,11 @@
     "build": "cross-env NODE_ENV=production webpack --config webpack.config.js",
     "build:dev": "cross-env NODE_ENV=development webpack --config webpack.config.js",
     "icons": "node scripts/generate-icons.js",
-    "dist": "npm run build && electron-builder --win",
-    "dist:dir": "npm run build && electron-builder --win --dir",
+    "dist": "node scripts/fetch-binaries.js && npm run build && electron-builder --win",
+    "dist:dir": "node scripts/fetch-binaries.js && npm run build && electron-builder --win --dir",
     "test": "jest",
-    "lint": "eslint src/**/*.ts"
-  },
-  "build": {
-    "appId": "com.secure.vault",
-    "productName": "Secure Media Vault",
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "dist/**/*",
-      "resources/**/*"
-    ],
-    "win": {
-      "target": [
-        "nsis"
-      ],
-      "icon": "resources/icons/app.ico"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true
-    },
-    "npmRebuild": false
+    "lint": "eslint src/**/*.ts",
+    "fetch:binaries": "node scripts/fetch-binaries.js"
   },
   "dependencies": {
     "@headlessui/react": "^2.2.10",

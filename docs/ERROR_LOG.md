@@ -250,3 +250,109 @@ Zero tolerance for silent failures. Every error is logged with forensic precisio
 - **Root Cause Analysis:** The `EmbeddedBrowser` component's content area displayed a static info card (`browser-page-view` with title and URL text) instead of actually rendering the webpage. The `BrowserManager` backend used HTTP fetch + regex HTML parsing, not Playwright browser rendering. The original brief required a visual embedded Chromium browser.
 - **Resolution / Workaround:** Replaced the static info card with an Electron `<webview>` element that actually renders the webpage. The webview uses `partition="persist:browser"` for cookie persistence and a Chrome user-agent string.
 - **Prevention:** When implementing browser-like features, verify the rendering approach actually displays the content (not just metadata about it).
+
+---
+
+## ERR-017 — Master key derived with a fixed salt instead of advertised Argon2id derivation (2026-08-30)
+
+- **Severity:** Critical (security posture contradicts documentation)
+- **Location:** `src/main/security/auth.ts` (old)
+- **Root Cause:** Argon2id was used only to *hash* the password for verification. The AES-256 master
+  key itself was derived with PBKDF2-HMAC-SHA512 using a constant string salt (`nj-secure-media-vault-salt`),
+  so every vault used an identical key-derivation input.
+- **Resolution:** Master key is now derived directly by per-vault salted Argon2id: a fresh random 32-byte
+  salt is generated at enrollment, stored alongside the verifier, and reused on every login and every recovery.
+  Documentation (`README.md`, `INSTRUCTIONS.md`) now states the actual construction honestly.
+- **Prevention:** Added `src/__tests__/regression/secrets.test.ts`, which scans all source for the fixed
+  salt literal and any new hardcoded credential, failing the suite if one reappears.
+
+## ERR-018 — Hardcoded master password and silent auto-login (2026-08-30)
+
+- **Severity:** Critical (backdoor-level access; voids the security claim)
+- **Location:** `src/main/security/auth.ts` (`HARDCODED_MASTER_PASSWORD`), `src/main/index.ts` (`autoLogin()` call)
+- **Root Cause:** The build contained a constant master password used to auto-initialize and auto-login the
+  vault on every startup, bypassing the lock screen entirely. Auth tests had also been rewritten to rely on it.
+- **Resolution:** Constant and `autoLogin()` removed completely. First run presents a mandatory enrollment
+  screen (user-chosen password, >= 12 chars); there is no default credential and no path that logs in without one.
+  Auth test suite fully rewritten to verify the no-default-credential contract (enrollment required, weak
+  passwords rejected, wrong passwords rate-limited, unique per-vault salts).
+- **Prevention:** Regression scanner forbids `HARDCODED_MASTER_PASSWORD`, `21-12-1974`, `autoLogin()`, and
+  suspicious default-credential identifiers; any match fails CI.
+
+## ERR-019 — Recovery backup omitted the per-vault salt (permanent lockout risk) (2026-08-30)
+
+- **Severity:** Critical (silent data loss)
+- **Location:** `src/main/security/recovery.ts`
+- **Root Cause:** The BIP39 backup encrypted only the password hash. Since key derivation requires the salt,
+  a successful recovery would restore a verifier whose salt differed from the one used at enrollment, making
+  post-recovery logins derive the WRONG AES key.
+- **Resolution:** Backup now encrypts `{version, passwordHash, salt}` atomically; `recoverWithPhrase` restores both.
+  Test added asserting the decrypted backup contains a valid Argon2id hash AND a 32-byte salt.
+- **Prevention:** Recovery flow tests now assert round-trip of BOTH fields; key-derivation test covers salt reuse.
+
+## ERR-020 — Database encryption was never applied (invoked on a no-op path) (2026-08-30)
+
+- **Severity:** Critical (metadata stored plaintext despite encrypted-DB claims)
+- **Location:** `src/main/security/auth.ts` (`setMasterKey`), `src/main/database/init.ts`
+- **Root Cause:** `DatabaseManager.setDatabaseEncryptionKey()` existed but was never called, so the database
+  file remained unencrypted for the entire life of the app. Additionally, `decryptDatabaseIfEncrypted()` ran
+  at construction time (before any key existed), so a gracefully-closed app would leave only an encrypted file
+  that could never be reopened on next launch (crash loop).
+- **Resolution:** Key is wired into the DB manager immediately after successful login/enrollment. Opening is
+  lazy and key-gated: an encrypted-on-disk vault stays locked until authentication. Encrypt-on-exit is now
+  crash-safe and atomic (WAL checkpoint -> encrypt to temp -> fsync -> atomic rename -> dir fsync -> remove
+  plaintext).
+- **Prevention:** Session-init hook centralizes key wiring; exit-blocking pattern reviewed at merge time.
+
+## ERR-021 — Exit handler did not wait for the encryption snapshot to finish (interruptible write) (2026-08-30)
+
+- **Severity:** High (atomic guarantee defeated by fast termination)
+- **Location:** `src/main/index.ts` (`app.on('before-quit')`)
+- **Root Cause:** Electron does not await async before-quit handlers, so the encryption step could be
+  terminated mid-write, leaving metadata exposed or partially written.
+- **Resolution:** Handler now calls `event.preventDefault()` and explicitly ends the process only after the
+  snapshot is durably written (or a 30s safety cap expires).
+- **Prevention:** Termination sequencing documented; pattern covered in code review checklist.
+
+## ERR-022 — Thumbnail generation silently failed on encrypted files (dead feature) (2026-08-30)
+
+- **Severity:** Medium (feature shipped broken)
+- **Location:** `src/main/security/vault.ts` (`generateThumbnail`)
+- **Root Cause:** Attempted to decode the ENCRYPTED `.dat` file with sharp, which always fails; no thumbnail
+  was ever produced and the failure was swallowed.
+- **Resolution:** Thumbnail generation now decrypts the source to memory first and stores the resulting JPEG
+  re-encrypted under the same folder key, matching the `vault://` streaming handler's expectations.
+- **Prevention:** Manual feature checklist requires smoke-testing each claimed feature against real encrypted data.
+
+## ERR-023 — Duplicate electron-builder config + corrupted icon path (2026-08-30)
+
+- **Severity:** Medium (build ambiguity; broken installer icon)
+- **Location:** `package.json` (`build` block), `electron-builder.yml`
+- **Root Cause:** Both `package.json` and `electron-builder.yml` defined build config; precedence between them
+  is ambiguous and could cause `extraResources` (the `bin/` tools) to be ignored. The icon path in
+  `package.json` pointed at a non-existent file (`resources/icons/mnt/agent.ico`).
+- **Resolution:** `build` block removed from `package.json`; `electron-builder.yml` is now the single source of
+  truth (retains `extraResources: bin`, `asarUnpack`, NSIS settings). Icon corrected to `resources/icons/app.ico`.
+- **Prevention:** Single authoritative config file enforced; duplicate configs flagged by reviewers.
+
+## ERR-024 — Download engine lacks bundled native binaries (silently non-functional) (2026-08-30)
+
+- **Severity:** High (headline "download from anywhere" feature fails at runtime)
+- **Location:** `bin/` (absent from repo), `electron-builder.yml` (`extraResources`), `package.json`
+- **Root Cause:** `yt-dlp`/`ffmpeg`/`ffprobe` are large platform binaries that cannot be committed; nothing
+  populated `bin/` during the build, so produced installers contained no downloader.
+- **Resolution:** New `scripts/fetch-binaries.js` fetches official releases (yt-dlp, BtbN FFmpeg builds) with
+  fallback to the already-declared `ffmpeg-static`/`ffprobe-static` npm packages. `npm run dist` runs it first
+  and fails loudly if any binary is missing. `bin/.gitkeep` + `bin/README.md` document the process.
+- **Prevention:** Build gate + explicit offline/manual instructions; release checklist requires a smoke download.
+
+## ERR-025 — Failing unit-test assertion masked as "all tests passing" (2026-08-30)
+
+- **Severity:** High (false confidence in QA status)
+- **Location:** `src/__tests__/security/recovery.test.ts`
+- **Root Cause:** Test asserted the mnemonic would be 24 words while the implementation calls
+  `generateMnemonic(256)` (32 words); the assertion could not pass.
+- **Resolution:** Assertion aligned to 32 words; docs/UI aligned to 32; added client-side bip39 validation
+  assertion and a salt-in-backup test.
+- **Prevention:** Test suite extended with a regression scan; assertions over generated values must compute
+  expected lengths programmatically.

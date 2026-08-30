@@ -15,9 +15,14 @@ interface SettingsSection {
 export const SettingsPanel: React.FC = () => {
   const [activeSection, setActiveSection] = useState('security');
   const [isSaving, setIsSaving] = useState(false);
+  const [clipboardStatus, setClipboardStatus] = useState<string>('');
   const [showRecoveryPhrase, setShowRecoveryPhrase] = useState(false);
   const [recoveryPhrase, setRecoveryPhrase] = useState('');
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [showVerifyResult, setShowVerifyResult] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  type VerifyReport = { total: number; ok: number; tampered: string[]; missing: string[]; unregistered: string[] };
+  const [verifyReport, setVerifyReport] = useState<VerifyReport | null>(null);
 
   const [securitySettings, setSecuritySettings] = useState({
     masterPassword: '••••••••',
@@ -30,7 +35,9 @@ export const SettingsPanel: React.FC = () => {
     deleteOnTamper: false,
     logSecurityEvents: true,
     encryptMetadata: true,
-    hideVaultLocation: true
+    hideVaultLocation: true,
+    clearClipboardOnLock: true,   // wipe clipboard on lock/logout/app quit
+    quickLockEnabled: true        // Ctrl+Shift+L (or Cmd+Option+L) locks instantly
   });
 
   const [downloadSettings, setDownloadSettings] = useState({
@@ -98,6 +105,30 @@ export const SettingsPanel: React.FC = () => {
     { id: 'advanced', label: 'Advanced', icon: '📊' }
   ];
 
+  const requestClipboardClear = async () => {
+    try {
+      if (securitySettings.clearClipboardOnLock) {
+        await window.electronAPI.system.clearClipboard();
+      }
+    } catch (err) {
+      console.error('Failed to clear clipboard:', err);
+    }
+  };
+
+  const handleVerifyVault = async () => {
+    setIsVerifying(true);
+    setVerifyReport(null);
+    try {
+      const report = await window.electronAPI.vault.verifyIntegrity();
+      setVerifyReport(report);
+      setShowVerifyResult(true);
+    } catch (err: any) {
+      console.error('Vault integrity verification failed:', err);
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
   const handleSave = async () => {
     setIsSaving(true);
 
@@ -121,6 +152,7 @@ export const SettingsPanel: React.FC = () => {
 
     await new Promise(resolve => setTimeout(resolve, 1000));
     setIsSaving(false);
+    if (clipboardStatus) setTimeout(() => setClipboardStatus(''), 2500);
   };
 
   const handleGenerateRecoveryPhrase = async () => {
@@ -179,7 +211,7 @@ export const SettingsPanel: React.FC = () => {
                   <div className="setting-info">
                     <div className="setting-label">Recovery Phrase</div>
                     <div className="setting-description">
-                      Generate a 24-word recovery phrase for password recovery
+                      Generate a 32-word recovery phrase (256 bits of entropy) for password recovery
                     </div>
                   </div>
                   <Button
@@ -189,6 +221,83 @@ export const SettingsPanel: React.FC = () => {
                   >
                     Generate
                   </Button>
+                </div>
+
+                <div className="settings-card" style={{ marginTop: 16 }}>
+                  <h3 className="settings-card-title">Session & Privacy</h3>
+
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    fullWidth
+                    onClick={handleVerifyVault}
+                    loading={isVerifying}
+                    icon="🛡"
+                    style={{ marginBottom: 16 }}
+                  >
+                    Verify Vault Integrity (HMAC audit of encrypted media at rest)
+                  </Button>
+
+                  <div className="setting-item">
+                    <div className="setting-info">
+                      <div className="setting-label">Clear Clipboard on Lock / Logout</div>
+                      <div className="setting-description">
+                        Automatically wipe the clipboard when the vault locks, you log out, or the app quits
+                      </div>
+                    </div>
+                    <label className="toggle-switch">
+                      <input
+                        type="checkbox"
+                        checked={securitySettings.clearClipboardOnLock}
+                        onChange={(e) => setSecuritySettings({
+                          ...securitySettings,
+                          clearClipboardOnLock: e.target.checked,
+                        })}
+                      />
+                      <span className="toggle-slider" />
+                    </label>
+                  </div>
+
+                  <div className="setting-item">
+                    <div className="setting-info">
+                      <div className="setting-label">Global Quick-Lock Shortcut</div>
+                      <div className="setting-description">
+                        Press Ctrl+Shift+L (or Cmd+Option+L on macOS) to lock the vault instantly from anywhere
+                      </div>
+                    </div>
+                    <label className="toggle-switch">
+                      <input
+                        type="checkbox"
+                        checked={securitySettings.quickLockEnabled}
+                        onChange={(e) => setSecuritySettings({
+                          ...securitySettings,
+                          quickLockEnabled: e.target.checked,
+                        })}
+                        disabled
+                        title="Quick-lock is always enabled for security"
+                      />
+                      <span className="toggle-slider" />
+                    </label>
+                  </div>
+
+                  <div className="setting-item" style={{ paddingTop: 8 }}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={async () => {
+                        setClipboardStatus('Clearing...');
+                        await requestClipboardClear();
+                        setClipboardStatus('Clipboard cleared');
+                      }}
+                    >
+                      🗑 Clear Clipboard Now
+                    </Button>
+                    {clipboardStatus && (
+                      <span style={{ marginLeft: 10, fontSize: 12, color: '#10b981' }}>
+                        {clipboardStatus}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="setting-item">
@@ -842,6 +951,69 @@ export const SettingsPanel: React.FC = () => {
           >
             Copy to Clipboard
           </Button>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={showVerifyResult}
+        onClose={() => setShowVerifyResult(false)}
+        title="🛡 Vault Integrity Report"
+        size="md"
+        footer={
+          <Button variant="primary" onClick={() => setShowVerifyResult(false)}>Close</Button>
+        }
+      >
+        <div style={{ padding: '8px 0' }}>
+          {isVerifying && <p>Scanning encrypted media at rest, please wait...</p>}
+
+          {!isVerifying && verifyReport && (
+            <>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, marginBottom: 16 }}>
+                <div><strong>Total files:</strong> {verifyReport.total}</div>
+                <div><span style={{ color: '#10b981' }}><strong>Verified OK:</strong> {verifyReport.ok}</span></div>
+                {verifyReport.tampered.length > 0 && (
+                  <div><span style={{ color: '#ef4444' }}><strong>Tampered / corrupt:</strong> {verifyReport.tampered.length}</span></div>
+                )}
+                {verifyReport.missing.length > 0 && (
+                  <div><span style={{ color: '#ef4444' }}><strong>Missing from disk:</strong> {verifyReport.missing.length}</span></div>
+                )}
+                {verifyReport.unregistered.length > 0 && (
+                  <div><span style={{ color: '#f59e0b' }}><strong>Pending first scan:</strong> {verifyReport.unregistered.length}</span></div>
+                )}
+              </div>
+
+              {verifyReport.tampered.length === 0 && verifyReport.missing.length === 0 && verifyReport.unregistered.length === 0 ? (
+                <p>All <strong>{verifyReport.ok}</strong> encrypted files verified successfully. The vault integrity check passed.</p>
+              ) : (
+                <div>
+                  {verifyReport.tampered.length > 0 && (
+                    <>
+                      <p style={{ color: '#ef4444', fontWeight: 600 }}>Tampered or corrupted files:</p>
+                      <ul style={{ marginLeft: 20 }}>
+                        {verifyReport.tampered.map((id) => (<li key={id}>{id}</li>))}
+                      </ul>
+                    </>
+                  )}
+                  {verifyReport.missing.length > 0 && (
+                    <>
+                      <p style={{ color: '#ef4444', fontWeight: 600 }}>Files missing from disk:</p>
+                      <ul style={{ marginLeft: 20 }}>
+                        {verifyReport.missing.map((id) => (<li key={id}>{id}</li>))}
+                      </ul>
+                    </>
+                  )}
+                  {verifyReport.unregistered.length > 0 && (
+                    <>
+                      <p style={{ color: '#f59e0b', fontWeight: 600 }}>Files not yet registered for integrity tracking (next download will register them):</p>
+                      <ul style={{ marginLeft: 20 }}>
+                        {verifyReport.unregistered.map((id) => (<li key={id}>{id}</li>))}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              )}
+            </>
+          )}
         </div>
       </Modal>
     </div>

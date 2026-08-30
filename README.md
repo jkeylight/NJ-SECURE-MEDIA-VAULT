@@ -2,7 +2,7 @@
 
 Welcome to **Secure Media Vault** — a high-security, military-grade desktop application for downloading, organizing, and protecting your media. 
 
-This vault features AES-256-GCM encryption, Argon2id key derivation, true RAM-wiping (via `sodium-native`), in-memory media streaming, stealth anti-bot scraping, and local AI image tagging.
+This vault features AES-256-GCM encryption, Argon2id key derivation, explicit in-memory key zeroing on logout (best-effort JS-level wiping), in-memory media streaming, stealth anti-bot scraping, and local AI image tagging.
 
 ---
 
@@ -74,7 +74,7 @@ If you want to package the app into a standalone installer (so you don't need to
 ## 🔐 Using the App (First Time)
 
 1. **Master Password:** On your first launch, you will create a Master Password. **Do not forget this.** The app uses Argon2id key derivation, meaning if you lose this password, your files are mathematically impossible to recover.
-2. **Recovery Phrase:** The app generates a 24-word BIP39 recovery phrase. Write this down on physical paper and store it in a safe. This is your ONLY backup if you forget your master password.
+2. **Recovery Phrase:** The app generates a 32-word BIP39 recovery phrase (256 bits of entropy). Write this down on physical paper and store it in a safe. This is your ONLY backup if you forget your master password.
 3. **Downloading:** Paste URLs into the download manager. The app uses `yt-dlp` for videos and a custom stealth scraper for images. 
 4. **Media Scrubbing:** By default, EXIF data and GPS coordinates can be scrubbed from downloaded images before they enter your vault.
 5. **Secure Deletion:** When you delete a file from the vault, it undergoes a 35-pass DoD-grade secure wipe, physically overwriting the sectors on your hard drive so forensic recovery is impossible.

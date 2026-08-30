@@ -2,6 +2,7 @@
  * Project Manager for saving and loading download projects.
  * Projects contain URL lists, settings, and template references.
  */
+import { logger } from '../utils/logger';
 import * as fs from 'fs';
 import * as path from 'path';
 import { app } from 'electron';
@@ -56,7 +57,7 @@ export class ProjectManager {
     try {
       fs.writeFileSync(this.projectsPath, JSON.stringify(this.projects, null, 2));
     } catch (err) {
-      console.error('Failed to save projects:', err);
+      logger.error('Failed to save projects:', err);
     }
   }
 

@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     login: (password: string) => ipcRenderer.invoke('auth:login', password),
     logout: () => ipcRenderer.invoke('auth:logout'),
     isLoggedIn: () => ipcRenderer.invoke('auth:isLoggedIn'),
+    isEnrolled: () => ipcRenderer.invoke('auth:isEnrolled'),
+    enroll: (password: string) => ipcRenderer.invoke('auth:enroll', password),
   },
   vault: {
     createFolder: (name: string, password?: string) =>
@@ -18,6 +20,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getFile: (fileId: string) => ipcRenderer.invoke('vault:getFile', fileId),
     getThumbnail: (fileId: string) => ipcRenderer.invoke('vault:getThumbnail', fileId),
     getStream: (fileId: string) => ipcRenderer.invoke('vault:getStream', fileId),
+    /** Verify keyed HMAC integrity of encrypted media at rest.
+     *  folderId omitted = whole vault. */
+    verifyIntegrity: (folderId?: string) => ipcRenderer.invoke('vault:verifyIntegrity', folderId),
   },
   download: {
     add: (url: string, options: any) => ipcRenderer.invoke('download:add', url, options),
@@ -57,6 +62,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   onAutoLocked: (callback: () => void) => {
     ipcRenderer.on('auto-locked', () => callback());
+  },
+  system: {
+    clearClipboard: () => ipcRenderer.invoke('system:clearClipboard'),
   },
   http: {
     download: (url: string, outputPath: string, options: any) =>

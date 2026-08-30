@@ -2,16 +2,23 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
 import { app } from 'electron';
+
 import { EncryptionManager } from './encryption';
 import { DatabaseManager } from '../database/init';
+import { logger } from '../utils/logger';
 
 /**
  * Vault Manager — every downloaded byte is encrypted at rest.
- * The OS sees only random .dat files.
+ * The OS sees only random .dat files; decrypted content never persists.
  *
- * Streaming encryption: Download Stream → AES-256-GCM Cipher → Encrypted .dat file.
- * Zero plaintext files ever touch the standard file system.
+ * Streaming encryption: Download Stream -> AES-256-GCM Cipher -> Encrypted .dat
+ * After import, the plaintext original is securely wiped (Gutmann 35-pass).
+ *
+ * Integrity: each .dat is registered with a per-folder-keyed HMAC-SHA256 so
+ * "Verify Vault" can detect tampering/corruption of media stored at rest.
  */
+const THUMB_MAX_SIZE = 50 * 1024 * 1024; // skip thumb gen for sources > 50MB (avoid OOM)
+
 export class VaultManager {
   private static instance: VaultManager;
   private vaultPath: string;
@@ -19,12 +26,14 @@ export class VaultManager {
   private databaseManager: DatabaseManager;
   private folderKeys: Map<string, Buffer> = new Map();
   private decryptedFolders: Set<string> = new Set();
+  private initialized = false;
 
   private constructor() {
     this.vaultPath = path.join(app.getPath('userData'), 'vault');
     this.encryptionManager = EncryptionManager.getInstance();
     this.databaseManager = DatabaseManager.getInstance();
-    this.initializeVault();
+    // NOTE: initializeVault() is deliberately NOT called here. The database is
+    // locked until the user authenticates; initialization runs post-login only.
   }
 
   static getInstance(): VaultManager {
@@ -34,80 +43,68 @@ export class VaultManager {
     return VaultManager.instance;
   }
 
-  private initializeVault() {
-    const directories = [
-      'encrypted_data',
-      'temp',
-      'metadata_backups',
-      'thumbnails',
-      'keys'
-    ];
+  /**
+   * Prepare the vault directory structure and default folders.
+   * Called AFTER successful enrollment/login, when the database is unlocked.
+   */
+  initialize(): void {
+    if (this.initialized) return;
+    try {
+      const directories = ['encrypted_data', 'temp', 'metadata_backups', 'thumbnails', 'keys'];
+      directories.forEach((dir) => {
+        const dirPath = path.join(this.vaultPath, dir);
+        if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
+      });
+      this.createDefaultFolders();
+      this.initialized = true;
+      logger.info('Vault initialized');
+    } catch (err: any) {
+      logger.error('Failed to initialize vault:', this.redactError(err));
+      throw err;
+    }
+  }
 
-    directories.forEach(dir => {
-      const dirPath = path.join(this.vaultPath, dir);
-      if (!fs.existsSync(dirPath)) {
-        fs.mkdirSync(dirPath, { recursive: true });
-      }
-    });
-
-    this.createDefaultFolders();
+  isInitialized(): boolean {
+    return this.initialized;
   }
 
   private createDefaultFolders() {
     const db = this.databaseManager.getDatabase();
-    
     const defaultFolders = [
       { id: 'default_images', name: 'Images', parent_id: null },
       { id: 'default_videos', name: 'Videos', parent_id: null },
       { id: 'default_downloads', name: 'Downloads', parent_id: null },
-      { id: 'default_archive', name: 'Archive', parent_id: null }
+      { id: 'default_archive', name: 'Archive', parent_id: null },
     ];
-
     const insertFolder = db.prepare(`
-      INSERT OR IGNORE INTO folders (id, name, parent_id)
-      VALUES (?, ?, ?)
+      INSERT OR IGNORE INTO folders (id, name, parent_id) VALUES (?, ?, ?)
     `);
-
-    defaultFolders.forEach(folder => {
-      insertFolder.run(folder.id, folder.name, folder.parent_id);
-    });
+    defaultFolders.forEach((folder) => insertFolder.run(folder.id, folder.name, folder.parent_id));
   }
 
-  /**
-   * Create an encrypted folder with optional password protection.
-   */
-  async createEncryptedFolder(
-    name: string,
-    password?: string,
-    parentId?: string
-  ): Promise<string> {
+  /** Create an encrypted folder with optional password protection. */
+  async createEncryptedFolder(name: string, password?: string, parentId?: string): Promise<string> {
     const folderId = crypto.randomUUID();
     const db = this.databaseManager.getDatabase();
-    
+
     let folderKey: Buffer | null = null;
-    let keyPath = path.join(this.vaultPath, 'keys', `${folderId}.key`);
-    
+    const keyPath = path.join(this.vaultPath, 'keys', `${folderId}.key`);
+
     if (password) {
-      // Password-protected folder: encrypt the folder key with the password
       folderKey = this.encryptionManager.generateFolderKey();
       const salt = crypto.randomBytes(32);
       const passwordKey = await this.encryptionManager.deriveKeyFromPassword(password, salt);
       const { encrypted, iv, authTag } = await this.encryptionManager.encryptBuffer(folderKey);
-      // File format: [salt 32B][iv 12B][authTag 16B][encrypted key]
       const encryptedKeyFile = Buffer.concat([salt, iv, authTag, encrypted]);
       fs.writeFileSync(keyPath, encryptedKeyFile);
     } else {
-      // Non-password folder: encrypt folder key with master key
       folderKey = this.encryptionManager.generateFolderKey();
       const { encrypted, iv, authTag } = await this.encryptionManager.encryptBuffer(folderKey);
-      // File format: [iv 12B][authTag 16B][encrypted key]
       const encryptedKeyFile = Buffer.concat([iv, authTag, encrypted]);
       fs.writeFileSync(keyPath, encryptedKeyFile);
     }
 
-    if (folderKey) {
-      this.folderKeys.set(folderId, folderKey);
-    }
+    if (folderKey) this.folderKeys.set(folderId, folderKey);
 
     db.prepare(`
       INSERT INTO folders (id, name, parent_id, encrypted, password_protected)
@@ -122,7 +119,6 @@ export class VaultManager {
 
   async unlockFolder(folderId: string, password?: string): Promise<boolean> {
     const db = this.databaseManager.getDatabase();
-    
     const folder = db.prepare(`SELECT * FROM folders WHERE id = ?`).get(folderId) as any;
     if (!folder) throw new Error('Folder not found');
 
@@ -132,27 +128,22 @@ export class VaultManager {
     const encryptedKey = fs.readFileSync(keyPath);
 
     if (!folder.password_protected) {
-      // Non-password folder: [iv 12B][authTag 16B][encrypted key]
       const iv = encryptedKey.slice(0, 12);
       const authTag = encryptedKey.slice(12, 28);
       const encryptedData = encryptedKey.slice(28);
-      
       const folderKey = await this.encryptionManager.decryptBuffer(encryptedData, iv, authTag);
       this.folderKeys.set(folderId, folderKey);
       this.decryptedFolders.add(folderId);
       return true;
     }
 
-    // Password-protected folder: [salt 32B][iv 12B][authTag 16B][encrypted key]
     if (!password) throw new Error('Password required for this folder');
-
     const salt = encryptedKey.slice(0, 32);
     const iv = encryptedKey.slice(32, 44);
     const authTag = encryptedKey.slice(44, 60);
     const encryptedData = encryptedKey.slice(60);
-    
+
     const passwordKey = await this.encryptionManager.deriveKeyFromPassword(password, salt);
-    
     try {
       const decipher = crypto.createDecipheriv('aes-256-gcm', passwordKey, iv);
       decipher.setAuthTag(authTag);
@@ -167,99 +158,85 @@ export class VaultManager {
 
   /**
    * Store a file in the vault with STREAMING ENCRYPTION.
-   *
-   * Pipeline: Input File → AES-256-GCM Cipher → .dat file on disk
-   * The plaintext file is then securely wiped (Gutmann 35-pass).
-   * Zero plaintext ever persists on the standard file system.
+   * Layout: [IV 12B][Ciphertext][AuthTag 16B]. The plaintext original is then
+   * securely wiped. A keyed HMAC of the ciphertext is recorded for integrity checks.
    */
-  async storeFile(
-    filePath: string,
-    folderId: string,
-    metadata: FileMetadata
-  ): Promise<string> {
+  async storeFile(filePath: string, folderId: string, metadata: FileMetadata): Promise<string> {
     const fileId = crypto.randomUUID();
     const db = this.databaseManager.getDatabase();
-    
+
     const folderKey = this.folderKeys.get(folderId);
     if (!folderKey) throw new Error('Folder not unlocked');
 
-    // ── STREAMING ENCRYPTION PIPELINE ──────────────────────────────
-    // Plaintext → AES-256-GCM cipher → .dat file (never plaintext on disk)
-    const encryptedPath = path.join(
-      this.vaultPath, 'encrypted_data', folderId,
-      `${fileId}.dat` // .dat extension — OS sees only random data
-    );
-
+    const encryptedPath = path.join(this.vaultPath, 'encrypted_data', folderId, `${fileId}.dat`);
     await this.streamingEncrypt(filePath, encryptedPath, folderKey);
 
-    // Calculate checksum of the ORIGINAL file (before secure deletion)
+    // Checksum of the ORIGINAL file (before secure deletion) — informational.
     const checksum = await this.calculateChecksum(filePath);
 
-    // Insert into database
     db.prepare(`
       INSERT INTO files (
-        id, filename, original_name, file_path, file_size,
-        mime_type, media_type, extension, source_url,
-        encrypted, encryption_key_id, checksum, folder_id
+        id, filename, original_name, file_path, file_size, mime_type, media_type,
+        extension, source_url, encrypted, encryption_key_id, checksum, folder_id
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
     `).run(
-      fileId, path.basename(encryptedPath), metadata.originalName,
-      encryptedPath, metadata.size, metadata.mimeType, metadata.mediaType,
-      metadata.extension, metadata.sourceUrl, folderId, checksum, folderId
+      fileId,
+      path.basename(encryptedPath),
+      metadata.originalName,
+      encryptedPath,
+      metadata.size,
+      metadata.mimeType,
+      metadata.mediaType,
+      metadata.extension,
+      metadata.sourceUrl,
+      folderId,
+      checksum,
+      folderId
     );
 
-    // ── THUMBNAIL GENERATION ──────────────────────────────────────
-    if (metadata.mediaType === 'image' || metadata.mediaType === 'video') {
+    // Register a keyed HMAC over the encrypted blob (tamper detection).
+    this.recordIntegrity(fileId, encryptedPath, folderKey);
+
+    if (metadata.mediaType === 'image' || (metadata.mediaType === 'video' && metadata.size <= THUMB_MAX_SIZE)) {
       try {
         await this.generateThumbnail(encryptedPath, fileId, folderId);
-      } catch (thumbErr) {
-        console.warn('Thumbnail generation failed (non-fatal):', thumbErr);
+      } catch (thumbErr: any) {
+        logger.warn('Thumbnail generation failed (non-fatal):', this.redactError(thumbErr));
       }
     }
 
-    // ── SECURE WIPE: Gutmann 35-pass on original plaintext ─────────
     const { SecureDeleteManager } = await import('./secureDelete');
     await SecureDeleteManager.getInstance().secureDeleteFile(filePath, 35);
 
     return fileId;
   }
 
-  /**
-   * STREAMING ENCRYPTION: Read → Cipher → Write.
-   * IV (12 bytes) written at start, AuthTag (16 bytes) appended at end.
-   * File format: [IV 12B][Encrypted Data][AuthTag 16B]
-   */
-  private async streamingEncrypt(
-    inputPath: string,
-    outputPath: string,
-    key: Buffer
-  ): Promise<void> {
+  private async streamingEncrypt(inputPath: string, outputPath: string, key: Buffer): Promise<void> {
     return new Promise((resolve, reject) => {
       const iv = crypto.randomBytes(12);
       const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-      
       const input = fs.createReadStream(inputPath);
       const output = fs.createWriteStream(outputPath);
-      
-      // Write IV at the very beginning
+
       output.write(iv);
-      
-      input
-        .pipe(cipher)
-        .pipe(output)
-        .on('finish', () => {
-          // Append auth tag after all encrypted data
-          const authTag = cipher.getAuthTag();
-          fs.appendFileSync(outputPath, authTag);
-          resolve();
-        })
-        .on('error', reject);
+      input.pipe(cipher).pipe(output).on('finish', () => {
+        fs.appendFileSync(outputPath, cipher.getAuthTag());
+        resolve();
+      }).on('error', reject);
     });
   }
 
-  /**
-   * Retrieve a file from the vault — decrypt on the fly.
-   */
+  private recordIntegrity(fileId: string, encryptedPath: string, folderKey: Buffer): void {
+    const data = fs.readFileSync(encryptedPath);
+    const hmac = crypto.createHmac('sha256', folderKey).update(data).digest('base64');
+    const db = this.databaseManager.getDatabase();
+    db.prepare(`
+      INSERT OR REPLACE INTO file_integrity (file_id, hmac_base64, algorithm, key_version, computed_at)
+      VALUES (?, ?, 'hmac-sha256', 1, CURRENT_TIMESTAMP)
+    `).run(fileId, hmac);
+  }
+
+  /** Retrieve and DECRYPT a file to disk (authenticated session required). */
   async retrieveFile(fileId: string, outputPath: string): Promise<void> {
     const db = this.databaseManager.getDatabase();
     const file = db.prepare(`SELECT * FROM files WHERE id = ?`).get(fileId) as any;
@@ -271,10 +248,7 @@ export class VaultManager {
     await this.decryptFileWithKey(file.file_path, outputPath, folderKey);
   }
 
-  /**
-   * Streaming decryption for the vault:// protocol.
-   * Returns decrypted buffer for in-memory streaming.
-   */
+  /** Streaming decryption for the vault:// protocol (in-memory). */
   async decryptToBuffer(fileId: string): Promise<Buffer> {
     const db = this.databaseManager.getDatabase();
     const file = db.prepare(`SELECT * FROM files WHERE id = ?`).get(fileId) as any;
@@ -291,25 +265,28 @@ export class VaultManager {
     return this.encryptionManager.decryptBuffer(encryptedData, iv, authTag);
   }
 
-  private async decryptFileWithKey(
-    inputPath: string,
-    outputPath: string,
-    key: Buffer
-  ): Promise<void> {
+  private async decryptFileWithKey(inputPath: string, outputPath: string, key: Buffer): Promise<void> {
     return new Promise((resolve, reject) => {
       const fileBuffer = fs.readFileSync(inputPath);
       const iv = fileBuffer.slice(0, 12);
       const authTag = fileBuffer.slice(-16);
       const encryptedData = fileBuffer.slice(12, -16);
-      
+
       const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
       decipher.setAuthTag(authTag);
-      
+
       const output = fs.createWriteStream(outputPath);
       output.on('finish', resolve);
-      output.write(decipher.update(encryptedData));
-      output.write(decipher.final());
-      output.end();
+
+      try {
+        output.write(decipher.update(encryptedData));
+        output.write(decipher.final());
+        output.end();
+      } catch (err) {
+        output.destroy();
+        fs.promises.unlink(outputPath).catch(() => {});
+        reject(err);
+      }
     });
   }
 
@@ -323,21 +300,16 @@ export class VaultManager {
     });
   }
 
-  async listFiles(
-    folderId?: string,
-    mediaType?: 'image' | 'video' | 'audio' | 'other'
-  ): Promise<any[]> {
+  async listFiles(folderId?: string, mediaType?: 'image' | 'video' | 'audio' | 'other'): Promise<any[]> {
     const db = this.databaseManager.getDatabase();
     let query = 'SELECT * FROM files';
     const params: any[] = [];
-
     if (folderId || mediaType) {
       const conditions: string[] = [];
       if (folderId) { conditions.push('folder_id = ?'); params.push(folderId); }
       if (mediaType) { conditions.push('media_type = ?'); params.push(mediaType); }
       query += ' WHERE ' + conditions.join(' AND ');
     }
-
     query += ' ORDER BY downloaded_at DESC';
     return db.prepare(query).all(...params);
   }
@@ -371,26 +343,103 @@ export class VaultManager {
   }
 
   /**
-   * Generate a JPEG thumbnail (300px wide) for images.
-   * Uses sharp if available, falls back to a no-op.
+   * VERIFY VAULT INTEGRITY. Recompute the keyed HMAC of every encrypted .dat and
+   * compare it against the registry. Detects tampering, bit-rot, and truncation.
+   */
+  async verifyIntegrity(folderId?: string): Promise<{
+    total: number;
+    ok: number;
+    tampered: string[];
+    missing: string[];       // .dat missing from disk
+    unregistered: string[];  // present on disk but no HMAC record
+  }> {
+    const db = this.databaseManager.getDatabase();
+    const report = { total: 0, ok: 0, tampered: [] as string[], missing: [] as string[], unregistered: [] as string[] };
+
+    let rows: any[];
+    if (folderId) {
+      rows = db.prepare('SELECT id, file_path, folder_id FROM files WHERE folder_id = ?').all(folderId) as any[];
+    } else {
+      rows = db.prepare('SELECT id, file_path, folder_id FROM files').all() as any[];
+    }
+
+    const recordQuery = db.prepare('SELECT hmac_base64 FROM file_integrity WHERE file_id = ?');
+
+    for (const row of rows) {
+      report.total++;
+      const record = recordQuery.get(row.id) as any;
+
+      if (!record) {
+        report.unregistered.push(row.id);
+        continue;
+      }
+      if (!fs.existsSync(row.file_path)) {
+        report.missing.push(row.id);
+        continue;
+      }
+
+      try {
+        const folderKey = this.folderKeys.get(row.folder_id);
+        if (!folderKey) {
+          report.tampered.push(`${row.id} (folder locked - cannot verify)`);
+          continue;
+        }
+        const data = fs.readFileSync(row.file_path);
+        const hmac = crypto.createHmac('sha256', folderKey).update(data).digest('base64');
+        if (hmac === record.hmac_base64) {
+          report.ok++;
+        } else {
+          report.tampered.push(row.id);
+        }
+      } catch (err: any) {
+        logger.warn('Integrity check failed for file:', row.id, this.redactError(err));
+        report.tampered.push(row.id);
+      }
+    }
+
+    return report;
+  }
+
+  /**
+   * Generate a JPEG thumbnail (300px wide).
+   * CORRECTED: source media lives ENCRYPTED on disk, so we decrypt to memory
+   * first and store the thumbnail ENCRYPTED under the same folder key so the
+   * vault:// streaming handler can decrypt it for display.
    */
   private async generateThumbnail(encryptedPath: string, fileId: string, folderId: string): Promise<void> {
     const thumbDir = path.join(this.vaultPath, 'thumbnails');
     if (!fs.existsSync(thumbDir)) fs.mkdirSync(thumbDir, { recursive: true });
-
     const thumbPath = path.join(thumbDir, `${fileId}_thumb.jpg`);
+    const size = fs.statSync(encryptedPath).size;
 
     try {
-      // Try to use sharp for high-quality thumbnail generation
       const sharp = require('sharp');
-      await sharp(encryptedPath)
-        .resize({ width: 300, height: 300, fit: 'inside', withoutEnlargement: true })
-        .jpeg({ quality: 80 })
-        .toFile(thumbPath);
-    } catch {
-      // sharp not available or file is encrypted — skip thumbnail
-      // The vault:// protocol handles decrypted streaming for display
+      const folderKey = this.folderKeys.get(folderId);
+      if (!folderKey) {
+        logger.warn('Cannot generate thumbnail: folder not unlocked', fileId);
+        return;
+      }
+      if (size > THUMB_MAX_SIZE) {
+        logger.warn('Skipping thumbnail for large source:', fileId, size);
+        return;
+      }
+
+      const plain = await this.decryptToBuffer(fileId);
+      const jpeg = await sharp(plain).resize({ width: 300, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer();
+
+      const iv = crypto.randomBytes(12);
+      const cipher = crypto.createCipheriv('aes-256-gcm', folderKey, iv);
+      const ct = Buffer.concat([cipher.update(jpeg), cipher.final()]);
+      fs.writeFileSync(thumbPath, Buffer.concat([iv, ct, cipher.getAuthTag()]));
+    } catch (err: any) {
+      // sharp unavailable or decode failed — display falls back to full decrypted stream.
+      logger.warn('Thumbnail generation skipped:', fileId, this.redactError(err));
     }
+  }
+
+  private redactError(err: unknown): string {
+    const msg = String((err as Error)?.message ?? err);
+    return msg.replace(/["']?[A-Za-z0-9+/]{20,}={0,2}["']?/g, '[REDACTED]');
   }
 }
 

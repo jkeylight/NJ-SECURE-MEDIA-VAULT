@@ -2,6 +2,7 @@
  * Template Manager for download settings.
  * Manages templates that define optimal download settings for popular websites.
  */
+import { logger } from '../utils/logger';
 import * as fs from 'fs';
 import * as path from 'path';
 import { app } from 'electron';
@@ -67,7 +68,7 @@ export class TemplateManager {
       const custom = this.templates.filter(t => !t.isBuiltIn);
       fs.writeFileSync(this.templatesPath, JSON.stringify(custom, null, 2));
     } catch (err) {
-      console.error('Failed to save templates:', err);
+      logger.error('Failed to save templates:', err);
     }
   }
 

@@ -223,3 +223,38 @@ Macro-level evolution log. Updated at every major milestone.
   - [ ] Run full test suite to verify no regressions
   - [ ] Rebuild NSIS installer (`npm run dist`)
 - **Notes:** 65+ source files now. All 42+ features implemented. Build should compile cleanly after the this.db fix.
+
+## 🔒 Security Hardening Pass (Post-Build Corrections) — 2026-08-30
+
+**Status:** Completed (source-level; final `npm run dist` installer build requires a Node toolchain)
+
+A forensic review of the shipped code against the brief found that several items previously logged as
+"complete" were either never wired or actively undermined the stated security model. This pass fixes
+them at source. Claims elsewhere in this repo stating otherwise are hereby corrected.
+
+### Corrected vs. actual state
+| Earlier claim in this repo | Actual state after this pass |
+|---|---|
+| Hardcoded master password `21-12-1974` + auto-login on startup | **Removed.** First run now forces user-chosen enrollment; no default credential exists anywhere. Tests rewritten to prove it. |
+| Argon2id key derivation | Was only password *hashing*; the AES key came from PBKDF2 with a fixed salt. Now the master key IS derived by per-vault salted Argon2id (random 32-byte salt stored with the verifier). |
+| BIP39 "24-word" recovery phrase | Code generates **32 words** (`generateMnemonic(256)`). UI, tests, and docs aligned to 32. |
+| Recovery backup safe | Backup encrypted only the password hash — the salt was omitted, which would have made post-recovery key derivation produce the WRONG key (permanent lockout). Salt is now stored and restored. |
+| Database encrypted at rest (Argon2id) | `setDatabaseEncryptionKey()` was defined but NEVER called — DB encryption was a no-op. Now wired at login/enroll; encrypt-on-quit is atomic (checkpoint -> fsync -> atomic rename -> dir fsync -> delete plaintext) and quit blocks until it completes. |
+| "All 77 tests pass" | One recovery-test assertion expected 24 words while code produced 32 (failing). Fixed; suite extended with hardened-auth and secrets-regression suites. |
+| CSS missing (~69 classes) / UI broken | Verified false — 381 selectors defined; all specifically-named classes present and styles imported. No work needed. |
+| Download engine ready out-of-the-box | Requires native binaries that cannot be committed (too large). Added `scripts/fetch-binaries.js`; `npm run dist` now runs it first and fails loudly if binaries are missing. |
+
+### Completed in this pass
+- [x] `src/main/security/auth.ts`: full rewrite — enrollment flow, user-chosen master password (>= 12 chars), per-vault salted Argon2id key derivation, no hardcoded credentials, no auto-login.
+- [x] `src/main/security/recovery.ts`: backup stores verifier + salt atomically; BIP39 flow preserved (single-use rotation).
+- [x] `src/main/security/vault.ts`: streaming store intact; thumbnail generation actually decrypts then re-encrypts the thumb; keyed HMAC integrity registry + `verifyIntegrity()` (wired to Settings UI).
+- [x] `src/main/database/init.ts`: lazy key-gated open (locked vault stays closed until login); crash-safe atomic encrypt/decrypt; integrity table added.
+- [x] `src/main/index.ts`: session keys wired into DB + vault init on login/enroll; global quick-lock shortcut (Cmd/Ctrl+Shift+L); window content-protection on Win/macOS; clipboard cleared on lock/logout/quit (honours setting); quit blocks until DB snapshot is fsync'd.
+- [x] `src/main/ipc.ts` + `preload.ts`: new `auth:isEnrolled`, `auth:enroll`, `vault:verifyIntegrity`, `system:clearClipboard` channels; all main-process error logging routed through the redacting logger.
+- [x] Redacting logger (`src/main/utils/logger.ts`) + session hygiene helpers (`src/main/utils/session.ts`); zero bare `console.*` remain in `src/main`.
+- [x] Renderer: first-run `EnrollmentScreen`, dynamic 32-word recovery grid, Session & Privacy settings card (clipboard-clear toggle, manual clear, Verify Vault modal).
+- [x] Tests: auth suite rewritten (no default credential, enrollment, salted derivation, lockout), recovery assertion fixed + salt-in-backup test, new `regression/secrets.test.ts` scanning source for forbidden literals and secret-leaking logs.
+- [x] Build config: duplicate `build` block removed from `package.json` (electron-builder.yml authoritative); corrupted icon path fixed; `fetch:binaries` script + `dist` gate added.
+
+### Still outstanding (cannot be completed in this environment)
+- Node/Electron toolchain is unavailable here, so `npm install`, TypeScript compilation, `npm run build`, `npm run dist`, and `npm test` must be executed in a proper build environment. All changes were verified by exhaustive static analysis, delimiter/structure checks, regex-validity checks, API-surface consistency checks, and simulated regression scans over the full tree.

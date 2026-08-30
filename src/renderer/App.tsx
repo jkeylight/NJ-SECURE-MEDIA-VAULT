@@ -5,6 +5,7 @@ import { useAuthStore } from './store/authStore';
 import { useVaultStore } from './store/vaultStore';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { RecoveryMode } from './components/auth/RecoveryMode';
+import { EnrollmentScreen } from './components/auth/EnrollmentScreen';
 import { Dashboard } from './components/dashboard/Dashboard';
 import { SettingsPanel } from './components/security/SettingsPanel';
 import { Toast } from './components/common/Toast';
@@ -12,6 +13,8 @@ import { Toast } from './components/common/Toast';
 const App: React.FC = () => {
   const { isAuthenticated, checkAuth } = useAuthStore();
   const { initializeVault, isLoading } = useVaultStore();
+  const [enrolled, setEnrolled] = useState<boolean | null>(null);
+
   const [toast, setToast] = useState<{
     message: string;
     type: 'success' | 'error' | 'warning' | 'info';
@@ -21,6 +24,22 @@ const App: React.FC = () => {
     type: 'info',
     isVisible: false
   });
+
+  // Bootstrap: is there an enrolled vault yet? Drives first-run vs login routing.
+  useEffect(() => {
+    let cancelled = false;
+    const bootstrap = async () => {
+      try {
+        const isEnv = await window.electronAPI.auth.isEnrolled();
+        if (!cancelled) setEnrolled(isEnv);
+      } catch (err) {
+        console.error('Failed to read enrollment state:', err);
+        if (!cancelled) setEnrolled(false);
+      }
+    };
+    bootstrap();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     const init = async () => {
@@ -112,6 +131,17 @@ const App: React.FC = () => {
                 )
               }
             />
+
+            <Route
+              path="/enroll"
+              element={
+                enrolled === true ? (
+                  <Navigate to="/dashboard" replace />
+                ) : (
+                  <EnrollmentScreen />
+                )
+              }
+            />
             
             <Route
               path="/dashboard"
@@ -138,7 +168,37 @@ const App: React.FC = () => {
             <Route
               path="/"
               element={
-                <Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />
+                enrolled === null ? (
+                  <div className="app-loading">
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+                      className="loading-logo"
+                    >
+                      🔒
+                    </motion.div>
+                    <motion.h1
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.2 }}
+                    >
+                      Secure Media Vault
+                    </motion.h1>
+                    <motion.p
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ delay: 0.4 }}
+                    >
+                      Preparing lock screen...
+                    </motion.p>
+                    <div className="loading-spinner" />
+                  </div>
+                ) : enrolled === false ? (
+                  <Navigate to="/enroll" replace />
+                ) : (
+                  <Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />
+                )
               }
             />
           </Routes>

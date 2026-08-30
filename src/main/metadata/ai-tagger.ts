@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import { pipeline, env } from '@xenova/transformers';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -43,7 +44,7 @@ export class AITagger {
         .filter((r: any) => r.score > 0.1) // Only reasonably confident tags
         .map((r: any) => r.label);
     } catch (error) {
-      console.error('Failed to tag image:', error);
+      logger.error('Failed to tag image:', error);
       return [];
     }
   }

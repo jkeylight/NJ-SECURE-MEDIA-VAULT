@@ -12,6 +12,7 @@
  *   - Streaming encryption to vault
  *   - Retry with exponential backoff for network failures ONLY
  */
+import { logger } from '../utils/logger';
 import { EventEmitter } from 'events';
 import { YtDlpManager } from './ytdlp';
 import { HttpDownloader } from './httpDownloader';
@@ -286,7 +287,7 @@ export class DownloadQueueManager extends EventEmitter {
       try {
         ids.push(await this.addDownload(url, options));
       } catch (err: any) {
-        console.warn(`Skipping invalid URL: ${url} — ${err.message}`);
+        logger.warn(`Skipping invalid URL: ${url} — ${err.message}`);
       }
     }
     return ids;

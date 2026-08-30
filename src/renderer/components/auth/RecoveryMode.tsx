@@ -4,29 +4,42 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '../common/Button';
 import { Input } from '../common/Input';
 
+/**
+ * Recovery Mode. This build uses a 32-word BIP39 phrase (256 bits of entropy),
+ * so the grid is DYNAMIC: manual entry provides 32 slots, while "Paste Full Phrase"
+ * expands to match the pasted phrase length. Real validation is performed
+ * server-side via bip39.validateMnemonic.
+ */
+const DEFAULT_WORD_COUNT = 32;
+
 export const RecoveryMode: React.FC = () => {
-  const [phraseWords, setPhraseWords] = useState<string[]>(Array(24).fill(''));
+  const navigate = useNavigate();
+
+  const [phraseWords, setPhraseWords] = useState<string[]>(Array(DEFAULT_WORD_COUNT).fill(''));
   const [isRecovering, setIsRecovering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [newPhrase, setNewPhrase] = useState<string | null>(null);
-  
-  const navigate = useNavigate();
 
   const handleWordChange = (index: number, value: string) => {
     const newWords = [...phraseWords];
-    newWords[index] = value;
+    newWords[index] = value.trim().replace(/\s+/g, '');
     setPhraseWords(newWords);
   };
 
   const handlePasteFullPhrase = async () => {
-    const clipboardText = await navigator.clipboard.readText();
-    const words = clipboardText.trim().split(/\s+/);
-    
-    if (words.length === 24) {
-      setPhraseWords(words);
-    } else {
-      setError('Invalid phrase format. Expected 24 words.');
+    try {
+      const clipboardText = await navigator.clipboard.readText();
+      const words = clipboardText.trim().split(/\s+/).filter(Boolean);
+
+      if (words.length >= 12) {
+        setPhraseWords(words);
+        setError(null);
+      } else {
+        setError('Invalid phrase format. Expected at least 12 words.');
+      }
+    } catch {
+      setError('Failed to read clipboard');
     }
   };
 
@@ -34,23 +47,22 @@ export const RecoveryMode: React.FC = () => {
     setIsRecovering(true);
     setError(null);
     setSuccess(null);
-    
+
     const phrase = phraseWords.join(' ').trim();
-    
-    if (phraseWords.some(word => !word)) {
-      setError('Please enter all 24 words');
+
+    if (phraseWords.some((word) => !word)) {
+      setError(`Please enter all ${phraseWords.length} words`);
       setIsRecovering(false);
       return;
     }
-    
+
     try {
       const result = await window.electronAPI.recovery.recover(phrase);
-      
+
       if (result.success) {
         setSuccess(result.message);
         setNewPhrase(result.newPhrase);
-        
-        // Redirect to login after 3 seconds
+
         setTimeout(() => {
           navigate('/login');
         }, 3000);
@@ -58,7 +70,7 @@ export const RecoveryMode: React.FC = () => {
         setError(result.message);
       }
     } catch (err: any) {
-      setError(err.message);
+      setError(err?.message || 'Recovery failed');
     } finally {
       setIsRecovering(false);
     }
@@ -74,10 +86,10 @@ export const RecoveryMode: React.FC = () => {
         <div className="recovery-header">
           <h1>🔑 Recovery Mode</h1>
           <p className="subtitle">
-            Enter your 24-word recovery phrase to regain access
+            Enter your recovery phrase to regain access ({DEFAULT_WORD_COUNT}-word phrase)
           </p>
         </div>
-        
+
         {!success ? (
           <>
             <div className="warning-box">
@@ -93,7 +105,7 @@ export const RecoveryMode: React.FC = () => {
                 • Failed attempts are logged and rate-limited
               </p>
             </div>
-            
+
             <div className="phrase-input-grid">
               {phraseWords.map((word, index) => (
                 <div key={index} className="phrase-input-item">
@@ -108,33 +120,27 @@ export const RecoveryMode: React.FC = () => {
                 </div>
               ))}
             </div>
-            
-            <Button
-              variant="ghost"
-              size="sm"
-              fullWidth
-              onClick={handlePasteFullPhrase}
-              icon="📋"
-            >
+
+            <Button variant="ghost" size="sm" fullWidth onClick={handlePasteFullPhrase} icon="📋">
               Paste Full Phrase
             </Button>
-            
+
             {error && (
               <div className="error-message">
                 ❌ {error}
               </div>
             )}
-            
+
             <div className="recovery-actions">
               <Button variant="ghost" onClick={() => navigate('/login')}>
                 ← Back to Login
               </Button>
-              
+
               <Button
                 variant="primary"
                 onClick={handleRecover}
                 loading={isRecovering}
-                disabled={phraseWords.some(word => !word)}
+                disabled={phraseWords.some((word) => !word)}
                 icon="🔓"
               >
                 {isRecovering ? 'Recovering...' : 'Recover Access'}
@@ -146,7 +152,7 @@ export const RecoveryMode: React.FC = () => {
             <div className="success-icon">✅</div>
             <h2>Recovery Successful!</h2>
             <p>{success}</p>
-            
+
             {newPhrase && (
               <div className="new-phrase-section">
                 <h3>Your New Recovery Phrase:</h3>
@@ -158,7 +164,7 @@ export const RecoveryMode: React.FC = () => {
                     </div>
                   ))}
                 </div>
-                
+
                 <Button
                   variant="ghost"
                   size="sm"
@@ -170,7 +176,7 @@ export const RecoveryMode: React.FC = () => {
                 </Button>
               </div>
             )}
-            
+
             <p className="redirect-message">
               Redirecting to login in 3 seconds...
             </p>

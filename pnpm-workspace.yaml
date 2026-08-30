@@ -1,9 +1,14 @@
 allowBuilds:
   '@parcel/watcher': set this to true or false
-  argon2: set this to true or false
-  better-sqlite3: set this to true or false
   electron-winstaller: set this to true or false
-  ffmpeg-static: set this to true or false
   protobufjs: set this to true or false
-  sharp: set this to true or false
   unrs-resolver: set this to true or false
+onlyBuiltDependencies:
+  - '@parcel/watcher'
+  - argon2
+  - better-sqlite3
+  - electron-winstaller
+  - ffmpeg-static
+  - protobufjs
+  - sharp
+  - unrs-resolver

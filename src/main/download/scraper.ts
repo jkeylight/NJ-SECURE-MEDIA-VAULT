@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import { chromium } from 'playwright-extra';
 import stealth from 'puppeteer-extra-plugin-stealth';
 import { EventEmitter } from 'events';
@@ -123,7 +124,7 @@ export class StealthScraper extends EventEmitter {
       return [...new Set(images)]; // Deduplicate
     } catch (error) {
       await browser.close();
-      console.error('Scraping failed:', error);
+      logger.error('Scraping failed:', error);
       return [];
     }
   }
@@ -287,7 +288,7 @@ export class StealthScraper extends EventEmitter {
           return null;
         });
       } catch (error) {
-        console.error(`Forum scrape error on ${currentUrl}:`, error);
+        logger.error(`Forum scrape error on ${currentUrl}:`, error);
       } finally {
         await browser.close();
       }
