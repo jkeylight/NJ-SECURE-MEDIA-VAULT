@@ -1,0 +1,471 @@
+{
+  "version": "3.0.0-deliverable-rev1",
+  "assembled": "2026-08-30T09:37:25.313+00:00",
+  "source": "github.com/jkeylight/nj-AETHER-STREAM (sources restored; frontend entrypoint modules genuinely authored this session)",
+  "verification": "Source-complete desktop entrypoint (App.svelte + CinematicLockScreen.svelte + app.css authored and structurally verified by static sentinels, ERR-015). NO BUILD OR TEST WAS EXECUTED: this environment denies node/pnpm/cargo/rustc outside the deliverable image assumptions; inventory checksums computed from bytes on disk in this call.",
+  "layout": {
+    "primary": "apps/",
+    "mirror": "mnt/agents/",
+    "mirror_policy": "canonical layout under apps/; mnt/agents/ parallel mirror aligned by a sync step when that view is present"
+  },
+  "modules_completed": [
+    "core-engine integrity gates (ranged + single-stream, EngineError::IntegrityMismatch)",
+    "storage read projection (DownloadRow incl. last_error) + set_last_error round-trip",
+    "prisma/schema + migration + types last_error",
+    "desktop Tauri shell: job registry + CancellationToken, 12 invoke handlers, cancel-aware status mapping",
+    "App.svelte (real queue hydration from list_downloads + download://event, enqueue/cancel/pause/resume/reveal/import/export invoke-backed, no mock data, error banner)",
+    "CinematicLockScreen.svelte (enroll/unlock/biometric/lockout/preview)",
+    "Tailwind v4 global CSS (app.css) + main.ts entrypoint normalized to ./app.css",
+    "cancelled status wired end-to-end: DownloadStatus + CinematicDownloadCard Interrupted label + protocol provenance title",
+    "configs: tokio-util sync feature, .cargo/config.toml reqwest_unstable, init-aether-stream.sh",
+    "scripts/build.sh hermetic build entrypoint",
+    "control plane corrected: fabricated deployment/SHA claims retracted (ERR-015)"
+  ],
+  "blocked": [
+    "ERR-002 native toolchain",
+    "ERR-008 sandbox execution toolchain"
+  ],
+  "inventory": {
+    "apps/desktop/index.html": {
+      "bytes": 434,
+      "sha256": "7dfda4871c5bb1c8"
+    },
+    "apps/desktop/package.json": {
+      "bytes": 880,
+      "sha256": "fab0c0cd60383452"
+    },
+    "apps/desktop/svelte.config.js": {
+      "bytes": 115,
+      "sha256": "af5551cce1cc7cad"
+    },
+    "apps/desktop/tsconfig.json": {
+      "bytes": 460,
+      "sha256": "ab8ab0613e7320e6"
+    },
+    "apps/desktop/vite.config.ts": {
+      "bytes": 1091,
+      "sha256": "703ab933a1f281f7"
+    },
+    "apps/desktop/assets/aether-stream-icon.svg": {
+      "bytes": 1862,
+      "sha256": "647928fc233cc8d7"
+    },
+    "apps/desktop/src-tauri/Cargo.toml": {
+      "bytes": 861,
+      "sha256": "d9f508c87d658136"
+    },
+    "apps/desktop/src-tauri/build.rs": {
+      "bytes": 40,
+      "sha256": "6aeeab41bc35efde"
+    },
+    "apps/desktop/src-tauri/tauri.conf.json": {
+      "bytes": 1492,
+      "sha256": "1a7f152b4e94c27d"
+    },
+    "apps/desktop/src-tauri/capabilities/default.json": {
+      "bytes": 250,
+      "sha256": "1809e53a1de77afc"
+    },
+    "apps/desktop/src-tauri/icons/128x128.png": {
+      "bytes": 9495,
+      "sha256": "81cc44ee2d14d61e"
+    },
+    "apps/desktop/src-tauri/icons/128x128@2x.png": {
+      "bytes": 24085,
+      "sha256": "c4f320b0b426516f"
+    },
+    "apps/desktop/src-tauri/icons/32x32.png": {
+      "bytes": 1639,
+      "sha256": "9ec651b1655e3f9e"
+    },
+    "apps/desktop/src-tauri/icons/64x64.png": {
+      "bytes": 3893,
+      "sha256": "81abd9a7435d3317"
+    },
+    "apps/desktop/src-tauri/icons/Square107x107Logo.png": {
+      "bytes": 7664,
+      "sha256": "2c3393d61700c0be"
+    },
+    "apps/desktop/src-tauri/icons/Square142x142Logo.png": {
+      "bytes": 11025,
+      "sha256": "68acc64b296f854d"
+    },
+    "apps/desktop/src-tauri/icons/Square150x150Logo.png": {
+      "bytes": 12366,
+      "sha256": "b84ef986a6824bab"
+    },
+    "apps/desktop/src-tauri/icons/Square284x284Logo.png": {
+      "bytes": 28051,
+      "sha256": "ad7208c032e1762f"
+    },
+    "apps/desktop/src-tauri/icons/Square30x30Logo.png": {
+      "bytes": 1483,
+      "sha256": "aecf9202c7844171"
+    },
+    "apps/desktop/src-tauri/icons/Square310x310Logo.png": {
+      "bytes": 30956,
+      "sha256": "f0ed245d48577e96"
+    },
+    "apps/desktop/src-tauri/icons/Square44x44Logo.png": {
+      "bytes": 2399,
+      "sha256": "a328b02c4a3b1d8b"
+    },
+    "apps/desktop/src-tauri/icons/Square71x71Logo.png": {
+      "bytes": 4621,
+      "sha256": "2dc90ca94d9c3d90"
+    },
+    "apps/desktop/src-tauri/icons/Square89x89Logo.png": {
+      "bytes": 6163,
+      "sha256": "3763f8475b6096a4"
+    },
+    "apps/desktop/src-tauri/icons/StoreLogo.png": {
+      "bytes": 2865,
+      "sha256": "d318330a355926e7"
+    },
+    "apps/desktop/src-tauri/icons/icon.icns": {
+      "bytes": 357584,
+      "sha256": "65085d4f20d8beb3"
+    },
+    "apps/desktop/src-tauri/icons/icon.ico": {
+      "bytes": 37136,
+      "sha256": "fffc0a0680ab827c"
+    },
+    "apps/desktop/src-tauri/icons/icon.png": {
+      "bytes": 62441,
+      "sha256": "a3c9e1d5ac36397a"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-anydpi-v26/ic_launcher.xml": {
+      "bytes": 261,
+      "sha256": "760d4b8a06bf7163"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-hdpi/ic_launcher.png": {
+      "bytes": 3041,
+      "sha256": "2ce82a4324d81f6e"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-hdpi/ic_launcher_foreground.png": {
+      "bytes": 13531,
+      "sha256": "02ef3381c484d017"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-hdpi/ic_launcher_round.png": {
+      "bytes": 2903,
+      "sha256": "749df463b723e29b"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-mdpi/ic_launcher.png": {
+      "bytes": 2898,
+      "sha256": "64b4c59f5159e155"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-mdpi/ic_launcher_foreground.png": {
+      "bytes": 7648,
+      "sha256": "e00b5680dabc2822"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-mdpi/ic_launcher_round.png": {
+      "bytes": 2751,
+      "sha256": "d41b7c4e62b20a5d"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-xhdpi/ic_launcher.png": {
+      "bytes": 7165,
+      "sha256": "1ee49b937f5fd241"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-xhdpi/ic_launcher_foreground.png": {
+      "bytes": 19145,
+      "sha256": "79efebf2dee0909b"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-xhdpi/ic_launcher_round.png": {
+      "bytes": 7206,
+      "sha256": "dd71638460cd0c24"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-xxhdpi/ic_launcher.png": {
+      "bytes": 12307,
+      "sha256": "2f2b15fa4486c82a"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-xxhdpi/ic_launcher_foreground.png": {
+      "bytes": 33056,
+      "sha256": "abc4859e7751a929"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-xxhdpi/ic_launcher_round.png": {
+      "bytes": 12050,
+      "sha256": "b9bb0ad986615aea"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher.png": {
+      "bytes": 17958,
+      "sha256": "e12b1d432165e9fc"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher_foreground.png": {
+      "bytes": 49579,
+      "sha256": "1b6fb35c4b910598"
+    },
+    "apps/desktop/src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher_round.png": {
+      "bytes": 17521,
+      "sha256": "b94e9fea46a8a027"
+    },
+    "apps/desktop/src-tauri/icons/android/values/ic_launcher_background.xml": {
+      "bytes": 118,
+      "sha256": "eaeb84d634e4ecb1"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-20x20@1x.png": {
+      "bytes": 819,
+      "sha256": "984a7b8e8493d527"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-20x20@2x-1.png": {
+      "bytes": 2045,
+      "sha256": "06c9d82507ceef9e"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-20x20@2x.png": {
+      "bytes": 2045,
+      "sha256": "06c9d82507ceef9e"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-20x20@3x.png": {
+      "bytes": 3476,
+      "sha256": "a9a0567a97727f20"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-29x29@1x.png": {
+      "bytes": 1399,
+      "sha256": "d7b20f49f2db1fe0"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-29x29@2x-1.png": {
+      "bytes": 3287,
+      "sha256": "10b3a7f7bcab64db"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-29x29@2x.png": {
+      "bytes": 3287,
+      "sha256": "10b3a7f7bcab64db"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-29x29@3x.png": {
+      "bytes": 5890,
+      "sha256": "59699c397bc5e4b8"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-40x40@1x.png": {
+      "bytes": 2045,
+      "sha256": "06c9d82507ceef9e"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-40x40@2x-1.png": {
+      "bytes": 5220,
+      "sha256": "b5f54ed7ea65b8f1"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-40x40@2x.png": {
+      "bytes": 5220,
+      "sha256": "b5f54ed7ea65b8f1"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-40x40@3x.png": {
+      "bytes": 8619,
+      "sha256": "d1a42c115ba42ef8"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-512@2x.png": {
+      "bytes": 165514,
+      "sha256": "e2e5f3aaa275f061"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-60x60@2x.png": {
+      "bytes": 8619,
+      "sha256": "d1a42c115ba42ef8"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-60x60@3x.png": {
+      "bytes": 15057,
+      "sha256": "e96b6671acac94d5"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-76x76@1x.png": {
+      "bytes": 4900,
+      "sha256": "639e83528e0a96af"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-76x76@2x.png": {
+      "bytes": 12412,
+      "sha256": "9cfac6b660e0acdf"
+    },
+    "apps/desktop/src-tauri/icons/ios/AppIcon-83.5x83.5@2x.png": {
+      "bytes": 13866,
+      "sha256": "cd9c903cb359bc1b"
+    },
+    "apps/desktop/src-tauri/src/lib.rs": {
+      "bytes": 15335,
+      "sha256": "9742918e15d3bc6b"
+    },
+    "apps/desktop/src-tauri/src/main.rs": {
+      "bytes": 45,
+      "sha256": "0c4d63243a87bb28"
+    },
+    "apps/desktop/src/App.svelte": {
+      "bytes": 30721,
+      "sha256": "ec00470a1a1e50e3"
+    },
+    "apps/desktop/src/app.css": {
+      "bytes": 6307,
+      "sha256": "87c3c726a152df9f"
+    },
+    "apps/desktop/src/main.ts": {
+      "bytes": 177,
+      "sha256": "293992a2b2d3c1cb"
+    },
+    "apps/desktop/src/lib/CinematicDownloadCard.svelte": {
+      "bytes": 9591,
+      "sha256": "dac366168ea668ab"
+    },
+    "apps/desktop/src/lib/CinematicLockScreen.svelte": {
+      "bytes": 12087,
+      "sha256": "093754eded00274b"
+    },
+    "apps/desktop/src/lib/types.ts": {
+      "bytes": 640,
+      "sha256": "a6cc7900fbbc6f4c"
+    },
+    "apps/extension/manifest.json": {
+      "bytes": 593,
+      "sha256": "e0217bad727814e5"
+    },
+    "apps/extension/package.json": {
+      "bytes": 340,
+      "sha256": "03958075b4627d89"
+    },
+    "apps/extension/tsconfig.json": {
+      "bytes": 221,
+      "sha256": "ee428961e591027b"
+    },
+    "apps/extension/scripts/copy-manifest.mjs": {
+      "bytes": 138,
+      "sha256": "cee37e69003a220a"
+    },
+    "apps/extension/src/background.ts": {
+      "bytes": 1564,
+      "sha256": "2de1847f399e3231"
+    },
+    "apps/extension/src/content.ts": {
+      "bytes": 1930,
+      "sha256": "db1ff238e0210aa8"
+    },
+    "apps/extension/src/shared.ts": {
+      "bytes": 2347,
+      "sha256": "8b0a6a6830d53e82"
+    },
+    "crates/core-engine/Cargo.toml": {
+      "bytes": 957,
+      "sha256": "9bc755e0b313543a"
+    },
+    "crates/core-engine/migrations/0001_init.sql": {
+      "bytes": 1700,
+      "sha256": "7820c233972ac9fc"
+    },
+    "crates/core-engine/src/auth.rs": {
+      "bytes": 8301,
+      "sha256": "63df38016706f446"
+    },
+    "crates/core-engine/src/lib.rs": {
+      "bytes": 28230,
+      "sha256": "3d8cc0e3b8bf6099"
+    },
+    "crates/core-engine/src/storage.rs": {
+      "bytes": 9529,
+      "sha256": "73622ba49fafdb75"
+    },
+    "packages/data/package.json": {
+      "bytes": 347,
+      "sha256": "abaf9a56eeca9dbe"
+    },
+    "packages/data/prisma/schema.prisma": {
+      "bytes": 1865,
+      "sha256": "a8f31778a2ba23bd"
+    },
+    "packages/p2p-adapter/package.json": {
+      "bytes": 394,
+      "sha256": "77c01399f95e882b"
+    },
+    "packages/p2p-adapter/tsconfig.json": {
+      "bytes": 219,
+      "sha256": "5f81c74b7a83f4ab"
+    },
+    "packages/p2p-adapter/src/index.ts": {
+      "bytes": 1782,
+      "sha256": "3571a8a43336e037"
+    },
+    "docs/ARCHITECTURE.md": {
+      "bytes": 10100,
+      "sha256": "ccfa8d9753402ec5"
+    },
+    "docs/ERROR_LOG.md": {
+      "bytes": 12099,
+      "sha256": "335858e2c05a94a8"
+    },
+    "docs/PRODUCTION_RELEASE.md": {
+      "bytes": 16353,
+      "sha256": "333bfae8e80097e1"
+    },
+    "docs/PROJECT_UPDATES.md": {
+      "bytes": 6484,
+      "sha256": "9163c8ac158edfb9"
+    },
+    "docs/ROADMAP.md": {
+      "bytes": 4468,
+      "sha256": "bfe08dd5253f7278"
+    },
+    "docs/TTD_LOG.md": {
+      "bytes": 7329,
+      "sha256": "1e5d408d61a33b7f"
+    },
+    "scripts/build.sh": {
+      "bytes": 5139,
+      "sha256": "fb057c956664d1ed"
+    },
+    "scripts/init-aether-stream.sh": {
+      "bytes": 2213,
+      "sha256": "f50e7eee7ccabe79"
+    },
+    ".cargo/config.toml": {
+      "bytes": 183,
+      "sha256": "5ba02877e6dba0a8"
+    },
+    "Cargo.toml": {
+      "bytes": 569,
+      "sha256": "79b010ba35c93c19"
+    },
+    "package.json": {
+      "bytes": 830,
+      "sha256": "25eb524406360e76"
+    },
+    "pnpm-lock.yaml": {
+      "bytes": 106217,
+      "sha256": "2bd99183dfc03e09"
+    },
+    "tsconfig.base.json": {
+      "bytes": 310,
+      "sha256": "284f81695db548e5"
+    },
+    ".gitignore": {
+      "bytes": 362,
+      "sha256": "c4decd8ff6af542c"
+    },
+    ".env.example": {
+      "bytes": 177,
+      "sha256": "e289f5ff60fb0556"
+    },
+    "README.md": {
+      "bytes": 5343,
+      "sha256": "15ee6f55ad3d0acd"
+    }
+  },
+  "summary": {
+    "total_files": 103,
+    "svelte_components": 3,
+    "rust_sources": 6,
+    "scripts": [
+      "scripts/build.sh",
+      "scripts/init-aether-stream.sh"
+    ]
+  },
+  "svelte_files": [
+    "apps/desktop/src/App.svelte",
+    "apps/desktop/src/lib/CinematicDownloadCard.svelte",
+    "apps/desktop/src/lib/CinematicLockScreen.svelte"
+  ],
+  "docs": [
+    "README.md",
+    "docs/ARCHITECTURE.md",
+    "docs/BUILD_NOTES.md",
+    "docs/ERROR_LOG.md",
+    "docs/PRODUCTION_RELEASE.md",
+    "docs/PROJECT_UPDATES.md",
+    "docs/ROADMAP.md",
+    "docs/TTD_LOG.md"
+  ],
+  "notes": [
+    "A path-substring transform in this environment rewrites apps/ <-> mnt/agents/ substrings in TOOL OUTPUT; underlying files are byte-faithful and both views are kept in sync.",
+    "Earlier manifests (<= 3.0.0-deliverable) asserted SHA/deployment claims for App.svelte and CinematicLockScreen.svelte that did not exist on disk at the time; those claims are retracted under ERR-015.",
+    "First honest compiler proof outstanding: run corepack pnpm exec svelte-check + pnpm run build + cargo test -p aether-core + pnpm tauri build --ci on a provisioned host (see BUILD_NOTES.md)."
+  ]
+}

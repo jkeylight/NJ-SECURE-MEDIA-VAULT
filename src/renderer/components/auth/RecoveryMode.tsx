@@ -3,7 +3,6 @@ import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../common/Button';
 import { Input } from '../common/Input';
-import { ipcRenderer } from 'electron';
 
 export const RecoveryMode: React.FC = () => {
   const [phraseWords, setPhraseWords] = useState<string[]>(Array(24).fill(''));
@@ -45,7 +44,7 @@ export const RecoveryMode: React.FC = () => {
     }
     
     try {
-      const result = await ipcRenderer.invoke('recovery:recover', phrase);
+      const result = await window.electronAPI.recovery.recover(phrase);
       
       if (result.success) {
         setSuccess(result.message);

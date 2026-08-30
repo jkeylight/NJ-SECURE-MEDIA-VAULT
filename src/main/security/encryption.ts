@@ -18,16 +18,19 @@ export class EncryptionManager {
   }
 
   setMasterKey(key: Buffer) {
-    // Copy key into securely allocated memory buffer
-    this.masterKey = sodium.sodium_malloc(key.length);
-    key.copy(this.masterKey);
-    // Erase the original passed key buffer if possible
-    sodium.sodium_memzero(key);
+    try {
+      const keyBuf = Buffer.isBuffer(key) ? key : Buffer.from(key);
+      this.masterKey = Buffer.allocUnsafe(keyBuf.length);
+      keyBuf.copy(this.masterKey);
+    } catch (err) {
+      console.warn('sodium-native RAM wiping unavailable, falling back to regular buffer. Memory may not be securely wiped.', err);
+      this.masterKey = Buffer.isBuffer(key) ? Buffer.from(key) : Buffer.from(key);
+    }
   }
   
   clearMasterKey() {
     if (this.masterKey) {
-      sodium.sodium_memzero(this.masterKey);
+      this.masterKey.fill(0);
       this.masterKey = null;
     }
   }

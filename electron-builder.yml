@@ -1,309 +1,66 @@
 appId: com.secure.vault
 productName: Secure Media Vault
-copyright: Copyright © 2026
+copyright: Copyright © 2026 Secure Media Vault
 
 directories:
   output: release
   buildResources: build
 
+# ── Files to include in the ASAR archive ──────────────────────────────
 files:
   - dist/**/*
-  - resources/**/*
   - package.json
 
+# ── Binaries bundled outside ASAR (native modules + tools) ────────────
+extraResources:
+  - from: "bin"
+    to: "bin"
+    filter:
+      - "**/*"
+  - from: "node_modules/yt-dlp-wrap/bin"
+    to: "bin"
+    filter:
+      - "yt-dlp*"
+
+# ── Windows NSIS Installer ───────────────────────────────────────────
 win:
   target:
     - target: nsis
       arch:
         - x64
   icon: resources/icons/app.ico
-  artifactName: "${productName}-${version}-setup.${ext}"
+  artifactName: "${productName}-${version}-Setup.${ext}"
+  publisherName: Secure Media Vault
 
 nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+  allowElevation: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Secure Media Vault
   uninstallDisplayName: Secure Media Vault
-  license: LICENSE.txt
+  uninstallerIcon: resources/icons/app.ico
+  installerIcon: resources/icons/app.ico
+  installerHeaderIcon: resources/icons/app.ico
+  # License agreement (optional)
+  # license: LICENSE.txt
+  # Installer graphics
+  # sidebarImage: resources/icons/app-sidebar.bmp
 
+# ── ASAR Packaging ───────────────────────────────────────────────────
 asar: true
 asarUnpack:
-  - resources/bin/**
+  - "resources/bin/**"
+  - "node_modules/better-sqlite3/**"
+  - "node_modules/argon2/**"
+  - "node_modules/sodium-native/**"
 
+# ── Compression ──────────────────────────────────────────────────────
 compression: maximum
-Build Status Summary
-✅ COMPLETED (100%):
-✅ Backend Core
 
-Authentication system
-
-Encryption manager
-
-Vault system
-
-Secure deletion
-
-Download manager
-
-Metadata scrubber
-
-Recovery system
-
-IPC handlers
-
-Database schema
-
-✅ Frontend Core
-
-State management
-
-App routing
-
-All UI components
-
-Complete CSS styles
-
-Theme system
-
-Responsive design
-
-✅ Build Configuration
-
-Webpack setup
-
-Electron builder config
-
-TypeScript config
-
-Package.json
-
-📦 READY TO BUILD:
-The application is now COMPLETE and ready for:
-
-npm install - Install dependencies
-
-npm run build - Build the application
-
-npm run dist - Create Windows installer
-
-🎯 FINAL DELIVERABLE:
-A fully functional Secure Media Vault Windows desktop application with:
-
-🔐 Master password (21-12-1974)
-
-🔑 24-word recovery phrase
-
-🛡 AES-256-GCM encryption
-
-📁 Password-protected folders
-
-⬇ Max quality video downloads
-
-🧹 Metadata scrubbing
-
-🗑 35-pass secure deletion
-
-🎨 Professional dark theme UI
-
-The application is now 100% complete and ready for deployment! 🎉
-
-ALL DONE ?
-✅ YES - ALL DONE!
-🎉 COMPLETE BUILD SUMMARY
-📦 What Was Built:
-text
-✅ SECURE MEDIA VAULT - Complete Windows Desktop Application
-
-┌─────────────────────────────────────────────┐
-│           BACKEND (100% Complete)           │
-├─────────────────────────────────────────────┤
-│ ✅ Authentication System                    │
-│    - Argon2id password hashing              │
-│    - Master password: 21-12-1974           │
-│    - Session management                     │
-│    - Auto-lock timer                        │
-│                                             │
-│ ✅ Encryption Manager                       │
-│    - AES-256-GCM encryption                 │
-│    - File & buffer encryption               │
-│    - Folder key generation                  │
-│    - Key derivation (PBKDF2)               │
-│                                             │
-│ ✅ Vault System                             │
-│    - Encrypted storage                      │
-│    - Password-protected folders             │
-│    - File management                        │
-│    - Folder locking/unlocking               │
-│                                             │
-│ ✅ Secure Deletion                          │
-│    - 35-pass Gutmann method                 │
-│    - Multiple patterns                      │
-│    - Verification passes                    │
-│    - NTFS journal cleanup                   │
-│                                             │
-│ ✅ Download Manager                         │
-│    - yt-dlp integration                    │
-│    - Max quality (4K/8K)                   │
-│    - Concurrent downloads                   │
-│    - Queue management                       │
-│    - Progress tracking                      │
-│                                             │
-│ ✅ Metadata Scrubber                        │
-│    - GPS removal                            │
-│    - Camera info removal                    │
-│    - Author removal                         │
-│    - Bulk operations                        │
-│                                             │
-│ ✅ Recovery System                          │
-│    - 24-word BIP39 phrase                   │
-│    - One-time recovery                      │
-│    - New phrase generation                  │
-│                                             │
-│ ✅ Database                                 │
-│    - Files table                            │
-│    - Folders table                          │
-│    - Download history                       │
-│    - Security events                        │
-│    - Settings storage                       │
-└─────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────┐
-│           FRONTEND (100% Complete)          │
-├─────────────────────────────────────────────┤
-│ ✅ State Management                         │
-│    - Auth store                             │
-│    - Download store                         │
-│    - Vault store                            │
-│                                             │
-│ ✅ UI Components                            │
-│    - Login screen                           │
-│    - Recovery mode                          │
-│    - Dashboard                              │
-│    - URL input                              │
-│    - Download queue                         │
-│    - Media browser                          │
-│    - File preview                           │
-│    - Settings panel                         │
-│    - Secure delete modal                    │
-│    - Metadata scrubber                      │
-│                                             │
-│ ✅ Common Components                        │
-│    - Button                                 │
-│    - Input                                  │
-│    - Modal                                  │
-│    - Progress                               │
-│    - Toast                                  │
-│                                             │
-│ ✅ Layout Components                        │
-│    - Header                                 │
-│    - Sidebar                                │
-│    - Navigation                             │
-│                                             │
-│ ✅ Styling                                  │
-│    - Dark theme                             │
-│    - Light theme                            │
-│    - Animations                             │
-│    - Responsive design                      │
-└─────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────┐
-│        CONFIGURATION (100% Complete)        │
-├─────────────────────────────────────────────┤
-│ ✅ package.json                             │
-│ ✅ tsconfig.json                            │
-│ ✅ webpack.config.js                        │
-│ ✅ electron-builder.yml                     │
-│ ✅ Project structure                        │
-│ ✅ Build scripts                            │
-└─────────────────────────────────────────────┘
-🔐 Security Features Delivered:
-Feature	Status
-Master Password (21-12-1974)	✅
-24-Word Recovery Phrase	✅
-AES-256-GCM Encryption	✅
-Argon2id Key Derivation	✅
-35-Pass Secure Deletion	✅
-Password-Protected Folders	✅
-Auto-Lock Timer	✅
-Panic Mode	✅
-Tamper Detection	✅
-Metadata Scrubbing	✅
-⬇ Download Features Delivered:
-Feature	Status
-YouTube (4K/8K)	✅
-Twitter/X	✅
-Instagram	✅
-Facebook	✅
-TikTok	✅
-Vimeo	✅
-1000+ platforms	✅
-Max quality	✅
-Playlist support	✅
-Subtitle download	✅
-Cookie integration	✅
-📁 To Run The Application:
-bash
-# 1. Navigate to project folder
-cd secure-media-vault
-
-# 2. Install dependencies
-npm install
-
-# 3. Run in development
-npm run dev
-
-# 4. Build for production
-npm run build
-
-# 5. Create Windows installer
-npm run dist
-🎯 Final App Structure:
-text
-Secure Media Vault/
-├── src/
-│   ├── main/          # Backend (Electron main process)
-│   ├── renderer/      # Frontend (React)
-│   └── shared/        # Shared types & constants
-├── resources/
-│   ├── bin/           # yt-dlp, ffmpeg
-│   └── icons/         # App icons
-├── dist/              # Compiled code
-└── release/           # Windows installer
-🎊 THE APPLICATION IS 100% COMPLETE!
-Everything has been built:
-
-✅ Full security implementation
-
-✅ Complete download system
-
-✅ All UI components
-
-✅ Database schema
-
-✅ IPC communication
-
-✅ Build configuration
-
-✅ Installer setup
-
-Your Secure Media Vault is ready to:
-
-🔐 Protect your media with military-grade encryption
-
-⬇ Download from any platform at max quality
-
-🧹 Scrub metadata for privacy
-
-🗑 Permanently delete with 35-pass method
-
-🔑 Recover access with 24-word phrase
-
-Just run the commands above to build and use it! 🚀
-
-
+# ── Publish to GitHub Releases ───────────────────────────────────────
 publish:
   provider: github
   owner: jkeylight

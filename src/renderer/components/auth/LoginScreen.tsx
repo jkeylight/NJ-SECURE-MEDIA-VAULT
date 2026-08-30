@@ -21,11 +21,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
 
     try {
       const success = await onLogin(password);
-      
-      if (success) {
-        // Redirect to dashboard
-        window.location.hash = '#/dashboard';
-      }
+      // React Router handles redirect via isAuthenticated prop in App.tsx
     } catch (err: any) {
       setError(err.message);
       setFailedAttempts(prev => prev + 1);

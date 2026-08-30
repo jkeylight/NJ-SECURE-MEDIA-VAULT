@@ -23,42 +23,44 @@ export class RecoveryManager {
     return RecoveryManager.instance;
   }
 
+  private getVaultPath(): string {
+    return path.join(app.getPath('userData'), 'vault');
+  }
+
+  private getBackupPath(): string {
+    return path.join(this.getVaultPath(), 'recovery_backup.enc');
+  }
+
   async generateRecoveryPhrase(): Promise<string> {
-    // Generate 24-word mnemonic
     const mnemonic = bip39.generateMnemonic(256);
-    
-    // Derive seed from mnemonic
     const seed = await bip39.mnemonicToSeed(mnemonic);
-    
-    // Derive recovery key from seed
-    const recoveryKey = crypto.createHash('sha256')
-      .update(seed)
-      .digest();
-    
-    // Encrypt master password with recovery key
-    const masterPassword = '21-12-1974';
+    const recoveryKey = crypto.createHash('sha256').update(seed).digest();
+
+    const masterPasswordHash = this.authManager.getMasterPasswordHash();
+    if (!masterPasswordHash) {
+      throw new Error('Cannot generate recovery phrase: no master password set');
+    }
+
     const { encrypted, iv, authTag } = await this.encryptWithKey(
-      Buffer.from(masterPassword),
+      Buffer.from(masterPasswordHash),
       recoveryKey
     );
-    
-    // Store recovery backup
-    const backupPath = path.join(
-      app.getPath('userData'),
-      'vault',
-      'recovery_backup.enc'
-    );
-    
+
     const backupData = {
-      encryptedMasterPassword: encrypted,
-      iv,
-      authTag,
+      encryptedMasterPasswordHash: encrypted.toString('base64'),
+      iv: iv.toString('base64'),
+      authTag: authTag.toString('base64'),
       createdAt: Date.now(),
       version: 1
     };
-    
-    fs.writeFileSync(backupPath, JSON.stringify(backupData));
-    
+
+    const vaultPath = this.getVaultPath();
+    if (!fs.existsSync(vaultPath)) {
+      fs.mkdirSync(vaultPath, { recursive: true });
+    }
+
+    fs.writeFileSync(this.getBackupPath(), JSON.stringify(backupData, null, 2));
+
     return mnemonic;
   }
 
@@ -67,72 +69,46 @@ export class RecoveryManager {
     newPhrase?: string;
     message: string;
   }> {
-    // Validate mnemonic
     if (!bip39.validateMnemonic(mnemonic)) {
-      return {
-        success: false,
-        message: 'Invalid recovery phrase'
-      };
+      return { success: false, message: 'Invalid recovery phrase' };
     }
-    
+
     try {
-      // Derive seed and recovery key
-      const seed = await bip39.mnemonicToSeed(mnemonic);
-      const recoveryKey = crypto.createHash('sha256')
-        .update(seed)
-        .digest();
-      
-      // Read backup
-      const backupPath = path.join(
-        app.getPath('userData'),
-        'vault',
-        'recovery_backup.enc'
-      );
-      
+      const backupPath = this.getBackupPath();
       if (!fs.existsSync(backupPath)) {
-        return {
-          success: false,
-          message: 'No recovery backup found'
-        };
+        return { success: false, message: 'No recovery backup found' };
       }
-      
+
       const backupData = JSON.parse(fs.readFileSync(backupPath, 'utf-8'));
-      
-      // Decrypt master password
-      const masterPasswordBuffer = await this.decryptWithKey(
-        backupData.encryptedMasterPassword,
-        backupData.iv,
-        backupData.authTag,
+
+      const seed = await bip39.mnemonicToSeed(mnemonic);
+      const recoveryKey = crypto.createHash('sha256').update(seed).digest();
+
+      const decryptedHash = await this.decryptWithKey(
+        Buffer.from(backupData.encryptedMasterPasswordHash, 'base64'),
+        Buffer.from(backupData.iv, 'base64'),
+        Buffer.from(backupData.authTag, 'base64'),
         recoveryKey
       );
-      
-      const masterPassword = masterPasswordBuffer.toString();
-      
-      // Verify it's the correct master password
-      if (masterPassword !== '21-12-1974') {
-        return {
-          success: false,
-          message: 'Recovery phrase does not match'
-        };
+
+      const recoveredHash = decryptedHash.toString();
+      const currentHash = this.authManager.getMasterPasswordHash();
+
+      if (currentHash && recoveredHash !== currentHash) {
+        return { success: false, message: 'Recovery phrase does not match' };
       }
-      
-      // Reset authentication
-      await this.authManager.authenticate(masterPassword);
-      
-      // Generate new recovery phrase (old one is burned)
+
+      await this.authManager.resetMasterPassword(recoveredHash);
+
       const newPhrase = await this.generateRecoveryPhrase();
-      
+
       return {
         success: true,
         newPhrase,
         message: 'Recovery successful. New phrase generated.'
       };
-      
     } catch (error: any) {
-      return {
-        success: false,
-        message: `Recovery failed: ${error.message}`
-      };
+      return { success: false, message: `Recovery failed: ${error.message}` };
     }
   }
 
@@ -142,10 +118,8 @@ export class RecoveryManager {
   ): Promise<{ encrypted: Buffer; iv: Buffer; authTag: Buffer }> {
     const iv = crypto.randomBytes(12);
     const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-    
     const encrypted = Buffer.concat([cipher.update(data), cipher.final()]);
     const authTag = cipher.getAuthTag();
-    
     return { encrypted, iv, authTag };
   }
 
@@ -157,7 +131,6 @@ export class RecoveryManager {
   ): Promise<Buffer> {
     const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
     decipher.setAuthTag(authTag);
-    
     return Buffer.concat([decipher.update(encryptedData), decipher.final()]);
   }
 }

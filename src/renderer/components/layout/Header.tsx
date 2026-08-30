@@ -26,8 +26,6 @@ export const Header: React.FC = () => {
 
   const navItems = [
     { path: '/dashboard', label: 'Dashboard', icon: '🏠' },
-    { path: '/download', label: 'Download', icon: '⬇' },
-    { path: '/browser', label: 'Browser', icon: '📁' },
     { path: '/settings', label: 'Settings', icon: '⚙' }
   ];
 

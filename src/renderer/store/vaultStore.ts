@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { ipcRenderer } from 'electron';
 
 interface FileItem {
   id: string;
@@ -29,7 +28,8 @@ interface VaultState {
   selectedFiles: string[];
   isLoading: boolean;
   isLocked: boolean;
-  
+  error: string | null;
+
   initializeVault: () => Promise<void>;
   loadFiles: (folderId?: string) => Promise<void>;
   loadFolders: () => Promise<void>;
@@ -50,47 +50,75 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   selectedFiles: [],
   isLoading: false,
   isLocked: true,
+  error: null,
 
   initializeVault: async () => {
-    set({ isLoading: true });
-    
-    await Promise.all([
-      get().loadFolders(),
-      get().loadFiles()
-    ]);
-    
-    set({ isLoading: false, isLocked: false });
+    set({ isLoading: true, error: null });
+    try {
+      await Promise.all([
+        get().loadFolders(),
+        get().loadFiles()
+      ]);
+      set({ isLoading: false, isLocked: false });
+    } catch (err: any) {
+      console.error('Vault init failed:', err);
+      set({ isLoading: false, error: err.message || 'Failed to initialize vault' });
+    }
   },
 
   loadFiles: async (folderId?: string) => {
-    const files = await ipcRenderer.invoke('vault:listFiles', folderId);
-    set({ files });
+    try {
+      const files = await window.electronAPI.vault.listFiles(folderId);
+      set({ files: files || [] });
+    } catch (err: any) {
+      console.error('Failed to load files:', err);
+      set({ files: [] });
+    }
   },
 
   loadFolders: async () => {
-    const folders = await ipcRenderer.invoke('vault:listFolders');
-    set({ folders });
+    try {
+      const folders = await window.electronAPI.vault.listFolders();
+      set({ folders: folders || [] });
+    } catch (err: any) {
+      console.error('Failed to load folders:', err);
+      set({ folders: [] });
+    }
   },
 
   createFolder: async (name: string, password?: string) => {
-    const folderId = await ipcRenderer.invoke('vault:createFolder', name, password);
-    await get().loadFolders();
-    return folderId;
+    try {
+      const folderId = await window.electronAPI.vault.createFolder(name, password);
+      if (folderId) {
+        await get().loadFolders();
+      }
+      return folderId || '';
+    } catch (err: any) {
+      console.error('Failed to create folder:', err);
+      return '';
+    }
   },
 
   unlockFolder: async (folderId: string, password?: string) => {
-    const success = await ipcRenderer.invoke('vault:unlockFolder', folderId, password);
-    
-    if (success) {
-      await get().loadFiles(folderId);
+    try {
+      const success = await window.electronAPI.vault.unlockFolder(folderId, password);
+      if (success) {
+        await get().loadFiles(folderId);
+      }
+      return success;
+    } catch (err: any) {
+      console.error('Failed to unlock folder:', err);
+      return false;
     }
-    
-    return success;
   },
 
   lockFolder: async (folderId: string) => {
-    await ipcRenderer.invoke('vault:lockFolder', folderId);
-    await get().loadFiles();
+    try {
+      await window.electronAPI.vault.lockFolder(folderId);
+      await get().loadFiles();
+    } catch (err: any) {
+      console.error('Failed to lock folder:', err);
+    }
   },
 
   selectFile: (fileId: string) => {

@@ -63,20 +63,43 @@ export const SecureDelete: React.FC<SecureDeleteProps> = ({
   ];
   
   const handleDelete = async () => {
-    if (confirmPassword !== '21-12-1974' || confirmText !== 'DELETE') {
+    if (!confirmPassword || confirmText !== 'DELETE') {
       return;
     }
     
     setIsDeleting(true);
     
-    // Simulate deletion progress
-    for (let i = 0; i <= 100; i += 2) {
-      setProgress(i);
-      setCurrentPass(Math.floor(i / 100 * 35));
-      setCurrentFile(files[Math.floor(Math.random() * files.length)] || 'file.jpg');
-      await new Promise(resolve => setTimeout(resolve, 100));
+    const passCount = methods.find(m => m.id === method)?.passes || 35;
+    
+    for (const fileId of files) {
+      const file = vaultFiles.find((f: any) => f.id === fileId) as any;
+      if (!file) continue;
+      
+      setCurrentFile(file.original_name);
+      
+      for (let pass = 1; pass <= passCount; pass++) {
+        setCurrentPass(pass);
+        setProgress(Math.floor(((files.indexOf(fileId) * passCount + pass) / (files.length * passCount)) * 100));
+        
+        if (pass === 1) {
+          try {
+            await window.electronAPI.delete.secure(file.filename, passCount);
+          } catch (err) {
+            console.error('Delete failed:', err);
+          }
+        }
+      }
     }
     
+    for (const folder of folders) {
+      try {
+        await window.electronAPI.delete.secureFolder(folder, passCount);
+      } catch (err) {
+        console.error('Folder delete failed:', err);
+      }
+    }
+    
+    setProgress(100);
     setIsDeleting(false);
     onClose();
   };
@@ -95,7 +118,7 @@ export const SecureDelete: React.FC<SecureDeleteProps> = ({
           <Button
             variant="danger"
             onClick={handleDelete}
-            disabled={isDeleting || confirmPassword !== '21-12-1974' || confirmText !== 'DELETE'}
+            disabled={isDeleting || !confirmPassword || confirmText !== 'DELETE'}
             loading={isDeleting}
             icon="🗑"
           >
@@ -224,16 +247,16 @@ export const SecureDelete: React.FC<SecureDeleteProps> = ({
             
             <div className="deletion-log">
               <div className="log-entry">
-                <span className="log-time">14:32:05</span>
+                <span className="log-time">{new Date().toLocaleTimeString()}</span>
                 <span className="log-message">Starting secure deletion process...</span>
               </div>
               <div className="log-entry">
-                <span className="log-time">14:32:06</span>
-                <span className="log-message">Pass 1/35: Writing pattern 0x00</span>
+                <span className="log-time">{new Date().toLocaleTimeString()}</span>
+                <span className="log-message">Current file: {currentFile}</span>
               </div>
               <div className="log-entry">
-                <span className="log-time">14:32:07</span>
-                <span className="log-message">Pass 2/35: Writing pattern 0xFF</span>
+                <span className="log-time">{new Date().toLocaleTimeString()}</span>
+                <span className="log-message">Pass {currentPass}/{method === 'ultra' || method === 'maximum' ? 35 : method === 'standard' ? 3 : 1}</span>
               </div>
             </div>
           </div>

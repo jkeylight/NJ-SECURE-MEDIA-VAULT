@@ -105,7 +105,7 @@ export class MetadataScrubber {
       removedTags: verification.removed,
       remainingTags: verification.remaining,
       backupPath,
-      sizeReduction: originalMetadata.fileSize - remainingMetadata.fileSize
+      sizeReduction: (originalMetadata.fileSize ?? 0) - (remainingMetadata.fileSize ?? 0)
     };
   }
 
@@ -204,12 +204,14 @@ export class MetadataScrubber {
   ) {
     const db = this.db.getDatabase();
     
+    const fileRecord = db.prepare('SELECT id FROM files WHERE file_path = ?').get(filePath) as any;
+    
     db.prepare(`
       INSERT INTO scrub_history (
         file_id, metadata_removed, backup_location
       ) VALUES (?, ?, ?)
     `).run(
-      crypto.randomUUID(),
+      fileRecord?.id ?? null,
       JSON.stringify(verification.removed),
       backupPath
     );

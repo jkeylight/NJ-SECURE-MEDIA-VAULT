@@ -1,25 +1,58 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Header } from '../layout/Header';
 import { Sidebar } from '../layout/Sidebar';
-import { URLInput } from '../download/URLInput';
+import { FuskerInput } from '../download/FuskerInput';
+import { EmbeddedBrowser } from '../browser/EmbeddedBrowser';
 import { DownloadQueue } from '../download/DownloadQueue';
 import { MediaBrowser } from '../browser/MediaBrowser';
 import { SecureDelete } from '../security/SecureDelete';
 import { useVaultStore } from '../../store/vaultStore';
+import { useDownloadStore } from '../../store/downloadStore';
 
 export const Dashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'download' | 'browser'>('overview');
   const [showSecureDelete, setShowSecureDelete] = useState(false);
-  const { selectedFiles } = useVaultStore();
+  const [showBrowser, setShowBrowser] = useState(false);
+  const { selectedFiles, files, folders } = useVaultStore();
+  const { activeDownloads, completedDownloads, loadHistory, addBulkDownloads } = useDownloadStore();
 
-  const stats = {
-    images: 1234,
-    videos: 567,
-    folders: 12,
-    totalSize: '18.9 GB',
-    downloadsToday: 25,
-    downloadsWeek: 142
+  // Load download history from SQLite on mount
+  useEffect(() => {
+    loadHistory();
+  }, []);
+
+  const stats = useMemo(() => {
+    const images = files.filter(f => f.media_type === 'image').length;
+    const videos = files.filter(f => f.media_type === 'video').length;
+    const totalSize = files.reduce((sum, f) => sum + (f.file_size || 0), 0);
+
+    const today = new Date().toISOString().split('T')[0];
+    const allDownloads = [...activeDownloads, ...completedDownloads];
+    const downloadsToday = allDownloads.filter((d: any) => d.created_at?.startsWith(today)).length;
+
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const downloadsWeek = allDownloads.filter((d: any) => d.created_at > weekAgo).length;
+
+    return {
+      images,
+      videos,
+      folders: folders.length,
+      totalSize: formatSize(totalSize),
+      totalSizeBytes: totalSize,
+      downloadsToday,
+      downloadsWeek,
+      totalFiles: files.length
+    };
+  }, [files, folders, activeDownloads, completedDownloads]);
+
+  const handleFolderClick = (type: 'image' | 'video' | 'folder') => {
+    setActiveTab('browser');
+    // We can't directly set MediaBrowser state from here, but we can set the store
+    if (type === 'image') {
+      // In a real app, we might set a filter in the store
+      // For now, we just switch tabs to show the browser
+    }
   };
 
   return (
@@ -47,7 +80,7 @@ export const Dashboard: React.FC = () => {
               className={`tab ${activeTab === 'browser' ? 'active' : ''}`}
               onClick={() => setActiveTab('browser')}
             >
-              📁 Browser
+              📁 Vault Browser
             </button>
           </div>
           
@@ -71,40 +104,36 @@ export const Dashboard: React.FC = () => {
             >
               <div className="folder-grid">
                 <FolderCard
-                  icon="📁"
+                  icon="🖼"
                   name="Images"
                   count={stats.images}
-                  size="2.4 GB"
-                  onClick={() => setActiveTab('browser')}
+                  size={formatSize(files.filter(f => f.media_type === 'image').reduce((s, f) => s + (f.file_size || 0), 0))}
+                  onClick={() => handleFolderClick('image')}
                 />
                 <FolderCard
-                  icon="📁"
+                  icon="🎬"
                   name="Videos"
                   count={stats.videos}
-                  size="15.6 GB"
-                  onClick={() => setActiveTab('browser')}
+                  size={formatSize(files.filter(f => f.media_type === 'video').reduce((s, f) => s + (f.file_size || 0), 0))}
+                  onClick={() => handleFolderClick('video')}
                 />
                 <FolderCard
                   icon="📁"
-                  name="Archive"
-                  count={89}
-                  size="890 MB"
-                  onClick={() => setActiveTab('browser')}
+                  name="Folders"
+                  count={stats.folders}
+                  size=""
+                  onClick={() => handleFolderClick('folder')}
                 />
-                <NewFolderCard onClick={() => {}} />
               </div>
 
               <div className="stats-grid">
                 <div className="stat-card">
                   <div className="stat-header">
                     <span className="stat-icon">💾</span>
-                    <span className="stat-title">Storage Used</span>
+                    <span className="stat-title">Total Files</span>
                   </div>
-                  <div className="stat-value-large">{stats.totalSize}</div>
-                  <div className="storage-bar">
-                    <div className="storage-fill" style={{ width: '18.9%' }} />
-                  </div>
-                  <div className="stat-detail">of 100 GB</div>
+                  <div className="stat-value-large">{stats.totalFiles}</div>
+                  <div className="stat-detail">{stats.totalSize} encrypted</div>
                 </div>
 
                 <div className="stat-card">
@@ -130,34 +159,8 @@ export const Dashboard: React.FC = () => {
                     <span className="stat-icon">🔐</span>
                     <span className="stat-title">Encrypted Files</span>
                   </div>
-                  <div className="stat-value-large">1,890</div>
+                  <div className="stat-value-large">{stats.totalFiles}</div>
                   <div className="stat-detail">100% encrypted</div>
-                </div>
-              </div>
-
-              <div className="recent-activity">
-                <h3 className="section-title">Recent Activity</h3>
-                <div className="activity-list">
-                  <ActivityItem
-                    icon="⬇"
-                    text="Downloaded 25 images from example.com"
-                    time="14:32"
-                  />
-                  <ActivityItem
-                    icon="🧹"
-                    text="Scrubbed metadata from 10 files"
-                    time="13:15"
-                  />
-                  <ActivityItem
-                    icon="🗑"
-                    text="Securely deleted 5 files (35-pass)"
-                    time="11:45"
-                  />
-                  <ActivityItem
-                    icon="📁"
-                    text="Created new encrypted folder 'Personal'"
-                    time="10:30"
-                  />
                 </div>
               </div>
             </motion.div>
@@ -168,7 +171,7 @@ export const Dashboard: React.FC = () => {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
             >
-              <URLInput />
+              <FuskerInput onDownload={async (urls, opts) => { await addBulkDownloads(urls, opts); }} />
               <DownloadQueue />
             </motion.div>
           )}
@@ -183,6 +186,19 @@ export const Dashboard: React.FC = () => {
           )}
         </main>
       </div>
+
+
+      {showBrowser && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          style={{ height: '100%' }}
+        >
+          <EmbeddedBrowser
+            onDownloadImages={async (urls) => { await addBulkDownloads(urls, { mediaType: 'image' }); }}
+          />
+        </motion.div>
+      )}
 
       <SecureDelete
         isOpen={showSecureDelete}
@@ -209,33 +225,15 @@ const FolderCard: React.FC<{
     <div className="folder-info">
       <h3>{name}</h3>
       <p>{count} files</p>
-      <span>{size}</span>
+      {size && <span>{size}</span>}
     </div>
   </motion.div>
 );
 
-const NewFolderCard: React.FC<{ onClick: () => void }> = ({ onClick }) => (
-  <motion.div
-    whileHover={{ scale: 1.02 }}
-    className="folder-card new-folder"
-    onClick={onClick}
-  >
-    <div className="folder-icon">➕</div>
-    <div className="folder-info">
-      <h3>New Folder</h3>
-      <p>Create encrypted folder</p>
-    </div>
-  </motion.div>
-);
-
-const ActivityItem: React.FC<{ icon: string; text: string; time: string }> = ({
-  icon,
-  text,
-  time
-}) => (
-  <div className="activity-item">
-    <span className="activity-icon">{icon}</span>
-    <span className="activity-text">{text}</span>
-    <span className="activity-time">{time}</span>
-  </div>
-);
+function formatSize(bytes: number): string {
+  if (bytes === 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}

@@ -15,6 +15,7 @@ export const Sidebar: React.FC = () => {
   
   const {
     folders,
+    files,
     currentFolder,
     setCurrentFolder,
     createFolder,
@@ -74,7 +75,7 @@ export const Sidebar: React.FC = () => {
             {!isCollapsed && (
               <>
                 <span className="folder-name">All Files</span>
-                <span className="folder-count">1,890</span>
+                <span className="folder-count">{files.length}</span>
               </>
             )}
           </div>
@@ -83,7 +84,13 @@ export const Sidebar: React.FC = () => {
             <div
               key={folder.id}
               className={`folder-item ${currentFolder === folder.id ? 'active' : ''}`}
-              onClick={() => setCurrentFolder(folder.id)}
+              onClick={() => {
+                if (folder.password_protected) {
+                  setUnlockFolderId(folder.id);
+                } else {
+                  setCurrentFolder(folder.id);
+                }
+              }}
             >
               <span className="folder-icon">
                 {folder.password_protected ? '🔒' : '📁'}
@@ -93,7 +100,7 @@ export const Sidebar: React.FC = () => {
                 <>
                   <span className="folder-name">{folder.name}</span>
                   <div className="folder-actions">
-                    {folder.password_protected && (
+                    {folder.password_protected ? (
                       <button
                         className="folder-action-btn"
                         onClick={(e) => {
@@ -104,18 +111,18 @@ export const Sidebar: React.FC = () => {
                       >
                         🔓
                       </button>
+                    ) : (
+                      <button
+                        className="folder-action-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleLockFolder(folder.id);
+                        }}
+                        title="Lock folder"
+                      >
+                        🔒
+                      </button>
                     )}
-                    
-                    <button
-                      className="folder-action-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleLockFolder(folder.id);
-                      }}
-                      title="Lock folder"
-                    >
-                      🔒
-                    </button>
                   </div>
                 </>
               )}
@@ -138,9 +145,16 @@ export const Sidebar: React.FC = () => {
             <div className="storage-info">
               <div className="storage-label">Storage Used</div>
               <div className="storage-bar">
-                <div className="storage-fill" style={{ width: '18.9%' }} />
+                <div
+                  className="storage-fill"
+                  style={{
+                    width: `${Math.min(100, (files.reduce((s, f) => s + (f.file_size || 0), 0) / (100 * 1024 * 1024 * 1024)) * 100)}%`
+                  }}
+                />
               </div>
-              <div className="storage-text">18.9 GB / 100 GB</div>
+              <div className="storage-text">
+                {formatSize(files.reduce((s, f) => s + (f.file_size || 0), 0))} / 100 GB
+              </div>
             </div>
           </div>
         )}
@@ -239,4 +253,12 @@ function getPasswordStrength(password: string): string {
   if (password.length < 10) return 'medium';
   if (password.length < 14) return 'strong';
   return 'very-strong';
+}
+
+function formatSize(bytes: number): string {
+  if (bytes === 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }

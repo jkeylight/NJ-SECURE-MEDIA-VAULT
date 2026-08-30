@@ -38,20 +38,19 @@ export const URLInput: React.FC = () => {
     }
   };
 
-  const handleAnalyze = () => {
+  const handleAnalyze = async () => {
     setIsAnalyzing(true);
     
-    // Simulate analysis
-    setTimeout(() => {
-      setAnalysisResults({
-        images: 25,
-        videos: 3,
-        totalSize: '18 GB',
-        imageSizes: ['4K', '1080p', '720p'],
-        videoQualities: ['4K 60fps', '8K HDR', '1080p']
-      });
-      setIsAnalyzing(false);
-    }, 2000);
+    try {
+      const urlList = urls.split('\n').filter(url => url.trim());
+      const results = await window.electronAPI.download.analyze(urlList);
+      setAnalysisResults(results);
+    } catch (err) {
+      console.error('Analysis failed:', err);
+      setAnalysisResults(null);
+    }
+    
+    setIsAnalyzing(false);
   };
 
   const handleDownload = async () => {

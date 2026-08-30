@@ -24,12 +24,25 @@ const App: React.FC = () => {
 
   useEffect(() => {
     const init = async () => {
-      await checkAuth();
       if (isAuthenticated) {
-        await initializeVault();
+        try {
+          await initializeVault();
+        } catch (err) {
+          console.error('Vault init failed:', err);
+        }
       }
     };
     init();
+  }, [isAuthenticated]);
+
+  // Listen for auto-lock events from main process
+  useEffect(() => {
+    if (window.electronAPI?.onAutoLocked) {
+      window.electronAPI.onAutoLocked(() => {
+        useAuthStore.getState().logout();
+        window.location.hash = '#/login';
+      });
+    }
   }, []);
 
   const showToast = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info') => {

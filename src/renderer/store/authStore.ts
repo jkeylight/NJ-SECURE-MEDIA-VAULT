@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { ipcRenderer } from 'electron';
 
 interface AuthState {
   isAuthenticated: boolean;
@@ -8,7 +7,7 @@ interface AuthState {
   failedAttempts: number;
   isLocked: boolean;
   lockoutUntil: number | null;
-  
+
   login: (password: string) => Promise<boolean>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
@@ -25,23 +24,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   login: async (password: string) => {
     set({ isLoading: true, error: null });
-    
+
     try {
-      const result = await ipcRenderer.invoke('auth:login', password);
-      
+      const result = await window.electronAPI.auth.login(password);
+
       if (result) {
-        set({ 
-          isAuthenticated: true, 
+        set({
+          isAuthenticated: true,
           isLoading: false,
           failedAttempts: 0,
           error: null
         });
         return true;
       }
-      
+
+      set({ isLoading: false });
       return false;
     } catch (error: any) {
-      set({ 
+      set({
         isLoading: false,
         error: error.message,
         failedAttempts: get().failedAttempts + 1
@@ -51,16 +51,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
-    await ipcRenderer.invoke('auth:logout');
-    set({ 
+    try {
+      await window.electronAPI.auth.logout();
+    } catch (err) {
+      console.error('Logout failed:', err);
+    }
+    set({
       isAuthenticated: false,
       error: null
     });
   },
 
   checkAuth: async () => {
-    const isLoggedIn = await ipcRenderer.invoke('auth:isLoggedIn');
-    set({ isAuthenticated: isLoggedIn });
+    try {
+      const isLoggedIn = await window.electronAPI.auth.isLoggedIn();
+      set({ isAuthenticated: isLoggedIn });
+    } catch (err) {
+      console.error('Check auth failed:', err);
+      set({ isAuthenticated: false });
+    }
   },
 
   resetFailedAttempts: () => {

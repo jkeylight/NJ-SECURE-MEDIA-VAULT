@@ -1,0 +1,4 @@
+# reqwest's HTTP/3 integration is gated behind the `reqwest_unstable` cfg.
+# This file enables it for local builds of aether-core.
+[build]
+rustflags = ["--cfg", "reqwest_unstable"]

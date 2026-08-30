@@ -1,0 +1,299 @@
+@import "tailwindcss";
+
+@theme {
+  --color-aether-950: #080a0f;
+  --color-aether-900: #0d1119;
+  --color-aether-800: #151b29;
+  --font-sans:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    Helvetica,
+    Arial,
+    "Apple Color Emoji",
+    "Segoe UI Emoji";
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(1200px 700px at 50% -20%, rgba(103, 232, 249, 0.08), transparent 55%),
+      radial-gradient(900px 600px at 90% 10%, rgba(167, 139, 250, 0.07), transparent 50%),
+      linear-gradient(180deg, #080a0f 0%, #0d1119 60%, #080a0f 100%);
+    color: #e2e8f0;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: rgba(103, 232, 249, 0.25);
+    color: #cffafe;
+  }
+
+  button {
+    font-family: inherit;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #0b1018;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #1e293b;
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .aether-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.725rem 1rem;
+    border-radius: 0.65rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease, border-color 160ms ease;
+  }
+
+  .aether-btn--primary {
+    background: linear-gradient(180deg, rgba(103, 232, 249, 0.95), rgba(34, 211, 238, 0.85));
+    color: #083344;
+    border-color: rgba(103, 232, 249, 0.5);
+    box-shadow: 0 8px 24px -8px rgba(103, 232, 249, 0.45);
+  }
+
+  .aether-btn--primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 28px -10px rgba(103, 232, 249, 0.55);
+  }
+
+  .aether-btn--primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .aether-btn--ghost {
+    background: rgba(255, 255, 255, 0.03);
+    color: #cbd5e1;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .aether-btn--ghost:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(103, 232, 249, 0.3);
+    color: #fff;
+  }
+
+  .aether-btn--danger {
+    background: rgba(251, 113, 133, 0.10);
+    color: #fca5a5;
+    border: 1px solid rgba(251, 113, 133, 0.35);
+  }
+
+  .aether-btn--danger:hover:not(:disabled) {
+    background: rgba(251, 113, 133, 0.20);
+    border-color: rgba(251, 113, 133, 0.6);
+    color: #fecdd3;
+  }
+
+  .aether-input {
+    width: 100%;
+    padding: 0.7rem 0.85rem;
+    border-radius: 0.65rem;
+    background: rgba(2, 6, 23, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    color: #f1f5f9;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+
+  .aether-input:focus {
+    border-color: rgba(103, 232, 249, 0.45);
+    box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.12);
+  }
+
+  .aether-input:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .aether-label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .aether-label__text {
+    font-size: 0.775rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #cbd5e1;
+  }
+
+  .aether-checkbox {
+    display: flex;
+    gap: 0.55rem;
+    align-items: flex-start;
+    font-size: 0.8rem;
+    color: #cbd5e1;
+    line-height: 1.45;
+  }
+
+  .aether-checkbox input {
+    margin-top: 0.18rem;
+    accent-color: #22d3ee;
+  }
+
+  .aether-hint {
+    margin: 0.25rem 0 0;
+    font-size: 0.725rem;
+    color: #64748b;
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  .aether-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.75rem 0.95rem;
+    margin: 0;
+    border-radius: 0.75rem;
+    font-size: 0.85rem;
+    line-height: 1.45;
+  }
+
+  .aether-alert--error {
+    background: rgba(251, 113, 133, 0.10);
+    border: 1px solid rgba(251, 113, 133, 0.35);
+    color: #fecdd3;
+  }
+
+  .aether-alert--info {
+    background: rgba(103, 232, 249, 0.10);
+    border: 1px solid rgba(103, 232, 249, 0.30);
+    color: #cffafe;
+  }
+
+  .aether-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    display: grid;
+    place-items: center;
+    background: rgba(2, 6, 23, 0.75);
+    backdrop-filter: blur(6px);
+    padding: 1rem;
+  }
+
+  .aether-modal {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 560px;
+    max-height: 85vh;
+    overflow: auto;
+    border-radius: 1.25rem;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(13, 17, 25, 0.95);
+    box-shadow: 0 25px 80px -30px rgba(0, 0, 0, 0.95);
+  }
+
+  .aether-modal__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.1rem 1.25rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .aether-modal__title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: #f1f5f9;
+  }
+
+  .aether-modal__body {
+    padding: 1.25rem;
+  }
+
+  .aether-modal__footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .aether-empty {
+    display: grid;
+    place-items: center;
+    text-align: center;
+    padding: 4rem 1.5rem;
+    border-radius: 1.25rem;
+    border: 1px dashed rgba(255, 255, 255, 0.08);
+    background: rgba(2, 6, 23, 0.35);
+  }
+
+  .aether-empty__title {
+    margin: 0 0 0.5rem;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: #e2e8f0;
+  }
+
+  .aether-empty__text {
+    margin: 0 0 1.25rem;
+    color: #94a3b8;
+    font-size: 0.9rem;
+  }
+}
