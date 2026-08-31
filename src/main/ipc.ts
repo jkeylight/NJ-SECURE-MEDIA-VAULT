@@ -17,9 +17,19 @@ import { BrowserManager } from './browser/browserManager';
 import { CaptchaSolver } from './download/captchaSolver';
 import { logger } from './utils/logger';
 import { clearClipboardSecurely } from './utils/session';
-import { LocalImportService } from './services/localImportService';
-import type { ImportOptions } from './services/localImportService';
 import type { BrowserWindow } from 'electron';
+
+// Lazy import — LocalImportService pulls in p-queue (ESM) which crashes
+// the main process if loaded at module init time. Load on first use instead.
+let _localImportService: any = null;
+function getLocalImportService() {
+  if (!_localImportService) {
+    const mod = require('./services/localImportService');
+    _localImportService = mod.LocalImportService;
+  }
+  return _localImportService.getInstance();
+}
+type ImportOptions = any;
 
 /** Reference to the main window; wired up once it exists (used for native dialogs). */
 let mainWindowRef: BrowserWindow | null = null;
@@ -499,7 +509,7 @@ export class IPCHandlers {
 
     ipcMain.handle('import:addFile', async (event, input: { paths: string[]; options?: ImportOptions }) => {
       try {
-        const service = LocalImportService.getInstance();
+        const service = getLocalImportService();
         return service.enqueueFile(input.paths, await collectImportOptions(input.options));
       } catch (err: any) {
         logger.error('import:addFile error:', err);
@@ -509,7 +519,7 @@ export class IPCHandlers {
 
     ipcMain.handle('import:addFolder', async (event, input: { folderPath: string; options?: ImportOptions }) => {
       try {
-        const service = LocalImportService.getInstance();
+        const service = getLocalImportService();
         return service.enqueueFolder(input.folderPath, await collectImportOptions(input.options));
       } catch (err: any) {
         logger.error('import:addFolder error:', err);
@@ -519,7 +529,7 @@ export class IPCHandlers {
 
     ipcMain.handle('import:addImages', async (event, input: { paths: string[]; options?: ImportOptions }) => {
       try {
-        const service = LocalImportService.getInstance();
+        const service = getLocalImportService();
         return service.enqueueImages(input.paths, await collectImportOptions(input.options));
       } catch (err: any) {
         logger.error('import:addImages error:', err);
@@ -528,11 +538,11 @@ export class IPCHandlers {
     });
 
     ipcMain.handle('import:getJobs', () => {
-      return LocalImportService.getInstance().getAllJobs();
+      return getLocalImportService().getAllJobs();
     });
 
     ipcMain.handle('import:cancel', (event, jobId: string) => {
-      LocalImportService.getInstance().cancel(jobId);
+      getLocalImportService().cancel(jobId);
     });
 
     /** Collect import settings from the database, letting the caller override them. */
