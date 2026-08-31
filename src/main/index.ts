@@ -123,7 +123,6 @@ app.whenReady().then(async () => {
   // Register ALL IPC handlers. Data-returning handlers gate on session/vault
   // state themselves, so an unauthenticated renderer cannot reach vault data.
   new IPCHandlers({ onSessionReady: initializeSecureSession });
-setMainWindow(mainWindow);
 
   // Forward download events from the main-process queue to the renderer.
   // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -250,10 +249,12 @@ setMainWindow(mainWindow);
   }
 
   createWindow();
+  setMainWindow(mainWindow);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();
+      setMainWindow(mainWindow);
     }
   });
 });
