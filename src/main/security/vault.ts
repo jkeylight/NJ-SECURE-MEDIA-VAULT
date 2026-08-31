@@ -77,7 +77,8 @@ export class VaultManager {
       { id: 'default_archive', name: 'Archive', parent_id: null },
     ];
     const insertFolder = db.prepare(`
-      INSERT OR IGNORE INTO folders (id, name, parent_id) VALUES (?, ?, ?)
+      INSERT OR REPLACE INTO folders (id, name, parent_id, encrypted, password_protected)
+      VALUES (?, ?, ?, 0, 0)
     `);
     defaultFolders.forEach((folder) => insertFolder.run(folder.id, folder.name, folder.parent_id));
   }
@@ -94,7 +95,12 @@ export class VaultManager {
       folderKey = this.encryptionManager.generateFolderKey();
       const salt = crypto.randomBytes(32);
       const passwordKey = await this.encryptionManager.deriveKeyFromPassword(password, salt);
-      const { encrypted, iv, authTag } = await this.encryptionManager.encryptBuffer(folderKey);
+      // Encrypt the folder key with the password-derived key (not the master key)
+      // so that unlockFolder can decrypt it using only the user's password.
+      const iv = crypto.randomBytes(12);
+      const cipher = crypto.createCipheriv('aes-256-gcm', passwordKey, iv);
+      const encrypted = Buffer.concat([cipher.update(folderKey), cipher.final()]);
+      const authTag = cipher.getAuthTag();
       const encryptedKeyFile = Buffer.concat([salt, iv, authTag, encrypted]);
       fs.writeFileSync(keyPath, encryptedKeyFile);
     } else {
