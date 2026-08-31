@@ -92,8 +92,14 @@ export class IPCHandlers {
     ipcMain.handle('auth:login', async (event, password: string) => {
       try {
         const ok = await this.authManager.authenticate(password);
-        if (ok) this.onSessionReady?.();
-        return ok;
+        if (!ok) return false;
+        // Session init is separate from auth — don't let init failure mask a correct password
+        try {
+          this.onSessionReady?.();
+        } catch (initErr: any) {
+          logger.error('auth:login session init failed:', initErr);
+        }
+        return true;
       } catch (err: any) {
         logger.error('auth:login error:', err);
         return false;
@@ -133,7 +139,12 @@ export class IPCHandlers {
     ipcMain.handle('auth:enroll', async (event, password: string) => {
       try {
         await this.authManager.enroll(password);
-        this.onSessionReady?.();
+        // Session init is separate from enrollment — don't let init failure mask a successful enrollment
+        try {
+          this.onSessionReady?.();
+        } catch (initErr: any) {
+          logger.error('auth:enroll session init failed:', initErr);
+        }
         return true;
       } catch (err: any) {
         logger.error('auth:enroll error:', err);
