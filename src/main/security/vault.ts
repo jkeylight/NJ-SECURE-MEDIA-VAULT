@@ -343,7 +343,27 @@ export class VaultManager {
   }
 
   /**
-   * VERIFY VAULT INTEGRITY. Recompute the keyed HMAC of every encrypted .dat and
+   * Expose a target folder to decryption. Default folders created by
+   * createDefaultFolders() only get DB rows - their master-key-wrapped .key
+   * files are generated on the first unlock request so imports/downloads can
+   * read the key in memory without requiring a per-folder password.
+   */
+  public async unlockDefaultFolder(folderId: string): Promise<void> {
+    if (this.decryptedFolders.has(folderId) && this.folderKeys.has(folderId)) {
+      return;
+    }
+    const keyPath = path.join(this.vaultPath, 'keys', folderId + '.key');
+    if (!fs.existsSync(keyPath)) {
+      const folderKey = this.encryptionManager.generateFolderKey();
+      const { encrypted, iv, authTag } = await this.encryptionManager.encryptBuffer(folderKey);
+      fs.writeFileSync(keyPath, Buffer.concat([iv, authTag, encrypted]));
+      this.folderKeys.set(folderId, folderKey);
+    }
+    this.decryptedFolders.add(folderId);
+  }
+
+  /**
+   * VERIFY VAULT INTEGRITY."""
    * compare it against the registry. Detects tampering, bit-rot, and truncation.
    */
   async verifyIntegrity(folderId?: string): Promise<{

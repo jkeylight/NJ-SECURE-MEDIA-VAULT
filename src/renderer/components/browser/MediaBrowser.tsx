@@ -5,6 +5,7 @@ import { Button } from '../common/Button';
 import { Input } from '../common/Input';
 import { FilePreview } from './FilePreview';
 import { ImageViewer } from './ImageViewer';
+import { VaultImportButtonGroup } from '../import/VaultImportButtonGroup';
 
 /**
  * Media Browser — handles large file collections with CSS virtual scrolling.
@@ -150,6 +151,8 @@ export const MediaBrowser: React.FC = () => {
       </div>
 
       {/* SCROLLABLE CONTENT AREA */}
+      <VaultImportButtonGroup />
+
       <div className="media-scroll-container">
         {viewMode === 'grid' ? (
           <div className="media-grid">

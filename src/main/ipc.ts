@@ -17,6 +17,15 @@ import { BrowserManager } from './browser/browserManager';
 import { CaptchaSolver } from './download/captchaSolver';
 import { logger } from './utils/logger';
 import { clearClipboardSecurely } from './utils/session';
+import { LocalImportService } from './services/localImportService';
+import type { ImportOptions } from './services/localImportService';
+import type { BrowserWindow } from 'electron';
+
+/** Reference to the main window; wired up once it exists (used for native dialogs). */
+let mainWindowRef: BrowserWindow | null = null;
+export function setMainWindow(window: BrowserWindow | null): void {
+  mainWindowRef = window;
+}
 
 export class IPCHandlers {
   private authManager: AuthManager;
@@ -462,16 +471,87 @@ export class IPCHandlers {
 
     // === Session / System Hygiene ===
     ipcMain.handle('system:clearClipboard', () => {
+      clearClipboardSecurely();
+    });
+
+    // === LOCAL IMPORT: Add File / Add Folder / Add Images ====================
+    ipcMain.handle('dialog:openFiles', (event, options: any) => {
       try {
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
-        const { clipboard } = require('electron');
-        clipboard.writeText('[Secure Media Vault] Clipboard cleared for your security');
-        return true;
+        const { dialog } = require('electron');
+        const result = dialog.showOpenDialogSync(mainWindowRef || null, options) || [];
+        return result.map((r: any) => r.filePath);
       } catch (err: any) {
-        logger.error('system:clearClipboard error:', err);
-        return false;
+        logger.error('dialog:openFiles error:', err);
+        return [];
       }
     });
+
+    ipcMain.handle('dialog:openDirectory', (event, options: any) => {
+      try {
+        const { dialog } = require('electron');
+        const result = dialog.showOpenDialogSync(mainWindowRef || null, options) || [];
+        return result.length ? result[0].filePath : null;
+      } catch (err: any) {
+        logger.error('dialog:openDirectory error:', err);
+        return null;
+      }
+    });
+
+    ipcMain.handle('import:addFile', async (event, input: { paths: string[]; options?: ImportOptions }) => {
+      try {
+        const service = LocalImportService.getInstance();
+        return service.enqueueFile(input.paths, await collectImportOptions(input.options));
+      } catch (err: any) {
+        logger.error('import:addFile error:', err);
+        throw err;
+      }
+    });
+
+    ipcMain.handle('import:addFolder', async (event, input: { folderPath: string; options?: ImportOptions }) => {
+      try {
+        const service = LocalImportService.getInstance();
+        return service.enqueueFolder(input.folderPath, await collectImportOptions(input.options));
+      } catch (err: any) {
+        logger.error('import:addFolder error:', err);
+        throw err;
+      }
+    });
+
+    ipcMain.handle('import:addImages', async (event, input: { paths: string[]; options?: ImportOptions }) => {
+      try {
+        const service = LocalImportService.getInstance();
+        return service.enqueueImages(input.paths, await collectImportOptions(input.options));
+      } catch (err: any) {
+        logger.error('import:addImages error:', err);
+        throw err;
+      }
+    });
+
+    ipcMain.handle('import:getJobs', () => {
+      return LocalImportService.getInstance().getAllJobs();
+    });
+
+    ipcMain.handle('import:cancel', (event, jobId: string) => {
+      LocalImportService.getInstance().cancel(jobId);
+    });
+
+    /** Collect import settings from the database, letting the caller override them. */
+    async function collectImportOptions(clientOpts?: ImportOptions): Promise<ImportOptions> {
+      try {
+        const db = DatabaseManager.getInstance().getDatabase();
+        const scrubRow = db.prepare("SELECT value FROM settings WHERE key = 'import.scrubMetadata'").get() as any;
+        const aiRow = db.prepare("SELECT value FROM settings WHERE key = 'import.aiTags'").get() as any;
+        return {
+          ...clientOpts,
+          scrubMetadata: clientOpts?.scrubMetadata ?? (scrubRow ? JSON.parse(scrubRow.value) : true),
+          aiTags: clientOpts?.aiTags ?? (aiRow ? JSON.parse(aiRow.value) : false),
+        } as ImportOptions;
+      } catch (err: any) {
+        logger.error('import:collect options error:', err);
+        return clientOpts ?? {};
+      }
+    }
+
 
     /** Re-compute keyed HMACs over every encrypted .dat and compare against the
      *  integrity registry. Returns per-file tamper/missing/unregistered verdicts. */

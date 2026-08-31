@@ -1,5 +1,25 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
+type ImportOptions = {
+  targetFolder?: string;
+  scrubMetadata?: boolean;
+  aiTags?: boolean;
+  concurrency?: number;
+};
+
+type ImportProgressEvent = {
+  jobId: string;
+  status: string;
+  kind: string;
+  totalItems: number;
+  processed: number;
+  successful: number;
+  failedCount: number;
+  currentItem?: string;
+  lastError?: string;
+  completedAt?: number;
+};
+
 contextBridge.exposeInMainWorld('electronAPI', {
   auth: {
     login: (password: string) => ipcRenderer.invoke('auth:login', password),
@@ -130,5 +150,37 @@ contextBridge.exposeInMainWorld('electronAPI', {
     configure: (config: any) => ipcRenderer.invoke('captcha:configure', config),
     solveRecaptcha: (siteKey: string, pageUrl: string) => ipcRenderer.invoke('captcha:solveRecaptcha', siteKey, pageUrl),
     solveImage: (base64Image: string) => ipcRenderer.invoke('captcha:solveImage', base64Image),
+  },
+  import: {
+    addFile: async (options?: ImportOptions) => {
+      const paths = await ipcRenderer.invoke('dialog:openFiles', {
+        properties: ['openFile', 'multiSelections'],
+        filters: [{ name: 'Media', extensions: ['jpg','jpeg','png','gif','webp','mp4','mkv','webm','mp3','flac'] }],
+      });
+      if (!paths || paths.length === 0) throw new Error('No file selected');
+      return ipcRenderer.invoke('import:addFile', { paths, options });
+    },
+    addFolder: async (options?: ImportOptions) => {
+      const folderPath = await ipcRenderer.invoke('dialog:openDirectory', { properties: ['openDirectory'] });
+      if (!folderPath) throw new Error('No folder selected');
+      return ipcRenderer.invoke('import:addFolder', { folderPath, options });
+    },
+    addImages: async (options?: ImportOptions) => {
+      const paths = await ipcRenderer.invoke('dialog:openFiles', {
+        properties: ['openFile', 'multiSelections'],
+        filters: [{ name: 'Images', extensions: ['jpg','jpeg','png','gif','webp'] }],
+      });
+      if (!paths || paths.length === 0) throw new Error('No images selected');
+      return ipcRenderer.invoke('import:addImages', { paths, options });
+    },
+    getJobs: () => ipcRenderer.invoke('import:getJobs'),
+    cancelImport: (jobId: string) => ipcRenderer.invoke('import:cancel', jobId),
+    onImportProgress: (callback: (progress: ImportProgressEvent) => void) => {
+      ipcRenderer.on('import:progress', (_event, progress) => callback(progress));
+    },
+  },
+  dialog: {
+    openFiles: (options: any) => ipcRenderer.invoke('dialog:openFiles', options),
+    openDirectory: (options: any) => ipcRenderer.invoke('dialog:openDirectory', options),
   },
 });

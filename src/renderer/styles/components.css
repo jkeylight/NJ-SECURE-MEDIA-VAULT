@@ -976,3 +976,222 @@
 .download-meta-tag { font-size: 11px; padding: 1px 6px; background: rgba(255,255,255,0.06); border-radius: 3px; color: var(--text-muted); }
 .download-meta-date { font-size: 11px; color: var(--text-muted); font-family: monospace; }
 .download-actions { display: flex; gap: 6px; flex-shrink: 0; margin-left: 12px; }
+
+/* ============================================
+   VAULT IMPORT — Add File / Add Folder / Add Images
+   ============================================ */
+.vault-import-bar {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin: 0 16px 16px;
+}
+
+.vault-import-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.vault-import-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vault-import-title strong {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.vault-import-subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.vault-import-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vault-folder-select {
+  padding: 6px 10px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+  max-width: 200px;
+}
+
+.vault-folder-select:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+}
+
+.vault-settings-toggle {
+  padding: 6px 12px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.vault-settings-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.vault-settings-toggle.active {
+  background: rgba(108, 92, 231, 0.1);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.vault-import-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--bg-tertiary);
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.vault-option-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.vault-option-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-primary);
+}
+
+.vault-concurrency-input {
+  width: 56px;
+  padding: 4px 8px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-family: var(--font-mono);
+  text-align: center;
+}
+
+.vault-concurrency-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+}
+
+.vault-import-buttons {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+/* ── Import Job Cards ─────────────────── */
+.vault-import-jobs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.vault-job {
+  padding: 12px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+
+.vault-job.running {
+  border-left: 3px solid var(--accent-primary);
+}
+
+.vault-job.completed {
+  border-left: 3px solid var(--accent-secondary);
+}
+
+.vault-job.failed {
+  border-left: 3px solid var(--accent-danger);
+}
+
+.vault-job-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.vault-job-kind {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.vault-job-progress-text {
+  flex: 1;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.vault-job-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.vault-job-close:hover {
+  background: rgba(255, 107, 107, 0.2);
+  color: var(--accent-danger);
+}
+
+.vault-job-bar-bg {
+  height: 4px;
+  background: var(--bg-primary);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.vault-job-bar {
+  height: 100%;
+  background: var(--accent-primary);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+.vault-job-bar-failed {
+  background: var(--accent-danger);
+}
+
+.vault-job-failures {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--accent-danger);
+  line-height: 1.5;
+}
+
+.vault-job-fail-item {
+  display: inline;
+}

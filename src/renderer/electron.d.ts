@@ -1,3 +1,53 @@
+type ImportKind = 'file' | 'folder' | 'images';
+
+interface ImportOptions {
+  targetFolder?: string;
+  scrubMetadata?: boolean;
+  aiTags?: boolean;
+  concurrency?: number;
+}
+
+interface ImportItemResult {
+  ok: boolean;
+  skipped: boolean;
+  skipReason?: string;
+  filename: string;
+  size: number;
+  mediaType: string;
+  extension: string;
+  fileId?: string;
+  error?: string;
+  tags?: string[];
+}
+
+interface ImportJob {
+  id: string;
+  kind: ImportKind;
+  options: ImportOptions;
+  targetFolderId: string;
+  status: 'queued' | 'running' | 'completed' | 'failed';
+  totalItems: number;
+  processed: number;
+  successful: number;
+  failedCount: number;
+  items: ImportItemResult[];
+  startedAt: number;
+  completedAt?: number;
+}
+
+interface ImportProgressEvent {
+  jobId: string;
+  status: ImportJob['status'];
+  kind: ImportKind;
+  totalItems: number;
+  processed: number;
+  successful: number;
+  failedCount: number;
+  currentItem?: string;
+  lastError?: string;
+  completedAt?: number;
+}
+
 export interface ElectronAPI {
   auth: {
     login: (password: string) => Promise<boolean>;
@@ -112,6 +162,19 @@ export interface ElectronAPI {
     configure: (config: { provider: string; apiKey: string; timeout?: number }) => Promise<boolean>;
     solveRecaptcha: (siteKey: string, pageUrl: string) => Promise<{ solution: string; solveTime: number; provider: string } | null>;
     solveImage: (base64Image: string) => Promise<{ solution: string; solveTime: number; provider: string } | null>;
+  };
+
+  import: {
+    addFile: (options?: ImportOptions) => Promise<{ jobId: string; targetFolderId: string }>;
+    addFolder: (options?: ImportOptions) => Promise<{ jobId: string; targetFolderId: string }>;
+    addImages: (options?: ImportOptions) => Promise<{ jobId: string; targetFolderId: string }>;
+    getJobs: () => Promise<ImportJob[]>;
+    cancelImport: (jobId: string) => Promise<void>;
+    onImportProgress: (callback: (progress: ImportProgressEvent) => void) => void;
+  };
+  dialog: {
+    openFiles: (options: any) => Promise<string[]>;
+    openDirectory: (options: any) => Promise<string | null>;
   };
 }
 

@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 
 import { IPCHandlers } from './ipc';
+import { setMainWindow } from './ipc';
 import { DatabaseManager } from './database/init';
 import { EncryptionManager } from './security/encryption';
 import { AuthManager } from './security/auth';
@@ -121,7 +122,8 @@ app.whenReady().then(async () => {
 
   // Register ALL IPC handlers. Data-returning handlers gate on session/vault
   // state themselves, so an unauthenticated renderer cannot reach vault data.
-  new IPCHandlers(initializeSecureSession);
+  new IPCHandlers({ onSessionReady: initializeSecureSession });
+setMainWindow(mainWindow);
 
   // Forward download events from the main-process queue to the renderer.
   // eslint-disable-next-line @typescript-eslint/no-var-requires
