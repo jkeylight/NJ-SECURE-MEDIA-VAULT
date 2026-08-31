@@ -251,11 +251,14 @@ app.whenReady().then(async () => {
   createWindow();
   setMainWindow(mainWindow);
 
-  // Auto-unlock default folders so they're accessible without a password prompt.
+  // Auto-unlock default folders in the background so they're accessible
+  // without a password prompt. Fire-and-forget — don't block startup.
   const vault = VaultManager.getInstance();
-  for (const id of ['default_images', 'default_videos', 'default_downloads', 'default_archive']) {
-    try { await vault.unlockDefaultFolder(id); } catch { /* folder may not exist yet */ }
-  }
+  Promise.all(
+    ['default_images', 'default_videos', 'default_downloads', 'default_archive'].map((id) =>
+      vault.unlockDefaultFolder(id).catch(() => {})
+    )
+  );
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
