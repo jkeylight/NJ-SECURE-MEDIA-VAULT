@@ -360,9 +360,18 @@ export class VaultManager {
     }
     const keyPath = path.join(this.vaultPath, 'keys', folderId + '.key');
     if (!fs.existsSync(keyPath)) {
+      // Key file doesn't exist yet — create it with a fresh random key.
       const folderKey = this.encryptionManager.generateFolderKey();
       const { encrypted, iv, authTag } = await this.encryptionManager.encryptBuffer(folderKey);
       fs.writeFileSync(keyPath, Buffer.concat([iv, authTag, encrypted]));
+      this.folderKeys.set(folderId, folderKey);
+    } else {
+      // Key file exists — decrypt it with the master key and load into memory.
+      const encryptedKey = fs.readFileSync(keyPath);
+      const iv = encryptedKey.slice(0, 12);
+      const authTag = encryptedKey.slice(12, 28);
+      const encryptedData = encryptedKey.slice(28);
+      const folderKey = await this.encryptionManager.decryptBuffer(encryptedData, iv, authTag);
       this.folderKeys.set(folderId, folderKey);
     }
     this.decryptedFolders.add(folderId);
