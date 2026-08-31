@@ -6,6 +6,7 @@ import { useVaultStore } from './store/vaultStore';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { RecoveryMode } from './components/auth/RecoveryMode';
 import { EnrollmentScreen } from './components/auth/EnrollmentScreen';
+import { PostEnrollmentScreen } from './components/auth/PostEnrollmentScreen';
 import { Dashboard } from './components/dashboard/Dashboard';
 import { SettingsPanel } from './components/security/SettingsPanel';
 import { Toast } from './components/common/Toast';
@@ -141,6 +142,11 @@ const App: React.FC = () => {
                   <EnrollmentScreen />
                 )
               }
+            />
+
+            <Route
+              path="/enrollment-complete"
+              element={<PostEnrollmentScreen />}
             />
             
             <Route

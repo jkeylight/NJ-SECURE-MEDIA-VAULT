@@ -41,8 +41,8 @@ export const EnrollmentScreen: React.FC = () => {
     try {
       const ok = await window.electronAPI.auth.enroll(password);
       if (ok) {
-        // Next step: generate and securely record the BIP39 recovery phrase.
-        navigate('/recovery', { replace: true });
+        // Next step: generate and display the BIP39 recovery phrase.
+        navigate('/enrollment-complete', { replace: true });
       } else {
         setError('Enrollment failed. Please try again.');
       }
