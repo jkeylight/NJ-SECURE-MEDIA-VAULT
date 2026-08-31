@@ -43,7 +43,7 @@ asarUnpack:
   - "node_modules/argon2/**"
   - "node_modules/sodium-native/**"
 
-compression: maximum
+compression: store
 
 publish:
   provider: github
