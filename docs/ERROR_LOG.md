@@ -356,3 +356,84 @@ Zero tolerance for silent failures. Every error is logged with forensic precisio
   assertion and a salt-in-backup test.
 - **Prevention:** Test suite extended with a regression scan; assertions over generated values must compute
   expected lengths programmatically.
+
+---
+
+## ERR-026 — Enrollment navigates to wrong route, app stuck | 2026-08-31 16:30
+- **Component:** Frontend UI (Renderer — EnrollmentScreen, App.tsx routing)
+- **Severity:** Critical
+- **Error Message:**
+  User enrolls password -> app navigates to /recovery (RecoveryMode component)
+  RecoveryMode shows 32-word INPUT form for existing recovery phrase
+  isAuthenticated never set to true -> /dashboard blocked
+- **Root Cause:** EnrollmentScreen.tsx navigated to /recovery after successful enrollment. /recovery renders RecoveryMode (a recovery phrase INPUT form), not a display screen. isAuthenticated was never set to true.
+- **Resolution:** Created PostEnrollmentScreen.tsx, updated EnrollmentScreen to navigate to /enrollment-complete, added route in App.tsx
+- **Prevention:** Post-enrollment flow now has explicit authentication state management
+
+---
+
+## ERR-027 — IPC auth:login silently swallows session init errors | 2026-08-31 17:00
+- **Component:** Backend IPC (Main Process — ipc.ts auth:login handler)
+- **Severity:** Critical
+- **Error Message:**
+  auth:login handler: authenticate() returns true, onSessionReady() throws,
+  catch block returns false -> user sees Login failed
+- **Root Cause:** onSessionReady (initializeSecureSession) called inside same try/catch as auth. If session init threw, catch returned false even though password was correct.
+- **Resolution:** Initially wrapped in own try/catch (swallowed error, vault never init). Reverted to original: error propagates, user sees failure. Need to fix root cause of init failure.
+- **Prevention:** Session init errors must be visible, not swallowed
+
+---
+
+## ERR-028 — Old release .exe running outdated code | 2026-08-31 17:30
+- **Component:** Build Pipeline / Distribution
+- **Severity:** High
+- **Root Cause:** launcher.vbs prefers release/win-unpacked/Secure Media Vault.exe over npx electron . File was built BEFORE enrollment fix.
+- **Resolution:** Renamed .exe to .exe.old. Launcher now uses npx electron .
+- **Prevention:** After fixes, rebuild release .exe or update launcher logic
+
+---
+
+## ERR-029 — Password hash mismatch: user entering wrong password | 2026-08-31 17:45
+- **Component:** Security / Authentication
+- **Severity:** Medium (user error)
+- **Error Message:** argon2.verify(storedHash, 'NJ-21-12-1974') returned false
+- **Root Cause:** User enrolled with different password than remembered. ERR-027 compounded confusion.
+- **Resolution:** Verified via direct Node.js argon2.verify() test. Cleared vault for fresh enrollment.
+- **Prevention:** Password confirmation field already implemented. Error messages visible.
+
+---
+
+## ERR-030 — Vault features not working after successful login | 2026-08-31 18:00
+- **Component:** Backend (initializeSecureSession, VaultManager, DatabaseManager)
+- **Severity:** Critical
+- **Error Message:**
+  Login succeeds -> Dashboard renders -> but vault:listFolders returns [],
+  vault:listFiles returns [], downloads fail, import fails
+- **Root Cause:** initializeSecureSession() throws (specific error unknown), vault never
+  initialized. Features depending on database all fail silently.
+- **Resolution:** IN PROGRESS — Reverted to error propagation, added debug logging.
+  Need to identify specific failure in initializeSecureSession.
+- **Prevention:** Granular error reporting in each init step
+
+---
+
+## ERR-031 — Vault features broken: session init fails silently (confirmed by user research) | 2026-08-31 18:30
+- **Component:** Backend (initializeSecureSession) + Distribution (old build contamination)
+- **Severity:** Critical
+- **Confirmed By:** User research document "Final Report (1).md"
+- **Root Cause (confirmed):**
+  1. Old insecure build used hardcoded password 21-12-1974 with different key/DB scheme
+  2. Running from OneDrive gave Access is denied (0x5) errors corrupting key/DB files
+  3. New hardened build uses Argon2id + per-vault salt + fully encrypted DB
+  4. Old vault data is INCOMPATIBLE with new build - no safe migration exists
+  5. On login, password check succeeds but initializeSecureSession() fails because vault data is inconsistent
+  6. Error is swallowed (ERR-027) - UI says logged in but vault is offline
+  7. All features (folders, files, uploads, downloads) silently fail
+  8. Additionally, yt-dlp/ffmpeg binaries missing from bin/ for download features
+- **Resolution:** Full clean rebuild required:
+  1. Clone fresh from GitHub to C:DevNJ-SECURE-MEDIA-VAULT
+  2. Wipe ALL old app data (%APPDATA%electron, %APPDATA%NJ-SECURE-MEDIA-VAULT, %APPDATA%secure-media-vault)
+  3. npm install && npm run build
+  4. npm run dist (fetches yt-dlp/ffmpeg binaries)
+  5. Fresh enrollment on clean profile
+- **Prevention:** Never run old insecure build alongside hardened build. Clean profile required for migration.

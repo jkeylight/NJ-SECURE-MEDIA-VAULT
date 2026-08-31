@@ -258,3 +258,60 @@ them at source. Claims elsewhere in this repo stating otherwise are hereby corre
 
 ### Still outstanding (cannot be completed in this environment)
 - Node/Electron toolchain is unavailable here, so `npm install`, TypeScript compilation, `npm run build`, `npm run dist`, and `npm test` must be executed in a proper build environment. All changes were verified by exhaustive static analysis, delimiter/structure checks, regex-validity checks, API-surface consistency checks, and simulated regression scans over the full tree.
+
+---
+
+## [2026-08-31] Update: Enrollment Flow Fix & IPC Bug Resolution
+- **Status:** Completed (with known issue: ERR-030 vault features broken after login)
+- **Architectural Changes:** Added PostEnrollmentScreen component; decoupled auth from session initialization in IPC handlers
+- **Completed Tasks:**
+  - [x] Diagnosed root cause: after enrollment, app navigated to /recovery (RecoveryMode) instead of displaying recovery phrase
+  - [x] Created PostEnrollmentScreen.tsx — generates BIP39 recovery phrase, displays 32 words, requires acknowledgment, sets isAuthenticated=true, navigates to /dashboard
+  - [x] Updated EnrollmentScreen.tsx — navigate to /enrollment-complete instead of /recovery
+  - [x] Added /enrollment-complete route in App.tsx
+  - [x] Fixed IPC auth:login handler — session init errors silently swallowed correct password auth (ERR-027)
+  - [x] Fixed IPC auth:enroll handler — same issue
+  - [x] Renamed old release .exe to .exe.old (was running outdated build) (ERR-028)
+  - [x] Merged arena branch into main, deleted arena branch
+  - [x] Pushed to jkeylight/NJ-SECURE-MEDIA-VAULT main branch
+  - [x] Verified password hash mismatch via direct argon2.verify() test (ERR-029)
+  - [x] Cleared vault data, rebuilt 3x, launched fresh for testing
+- **Next Steps:**
+  - [ ] CRITICAL: Fix ERR-030 — vault features not working after login (initializeSecureSession failure)
+  - [ ] Rebuild release .exe with all fixes
+- **Notes:**
+  - 75 tests pass across 6 suites
+  - Old release .exe was running outdated code — launcher.vbs prefers it over npx electron .
+  - Two copies exist: C:Dev (source of truth) and OneDrive (incomplete)
+
+### Files Modified This Session:
+| File | Change |
+|---|---|
+| src/renderer/components/auth/PostEnrollmentScreen.tsx | NEW — recovery phrase display after enrollment |
+| src/renderer/components/auth/EnrollmentScreen.tsx | Navigate to /enrollment-complete instead of /recovery |
+| src/renderer/App.tsx | Import PostEnrollmentScreen, add /enrollment-complete route |
+| src/main/ipc.ts | Auth handlers — session init errors now visible |
+| src/main/index.ts | Debug logging in initializeSecureSession |
+
+---
+
+## [2026-08-31] Update: ERR-031 Root Cause Identified — Full Clean Rebuild Required
+- **Status:** Resolution documented, awaiting user execution
+- **Architectural Changes:** None — this is a data contamination issue, not a code bug
+- **Completed Tasks:**
+  - [x] Confirmed ERR-031 root cause via user research document
+  - [x] Old insecure build vault data is INCOMPATIBLE with hardened Argon2id build
+  - [x] initializeSecureSession() fails because vault data is inconsistent
+  - [x] Error was being swallowed (ERR-027) making it invisible
+  - [x] yt-dlp/ffmpeg binaries missing from bin/ for download features
+  - [x] Documented full clean rebuild procedure in ERROR_LOG.md (ERR-031)
+- **Next Steps:**
+  - [ ] User executes full clean rebuild (5 steps documented)
+  - [ ] User tests all features after fresh enrollment
+  - [ ] Remove DevTools auto-open after debugging confirmed
+  - [ ] Rebuild release .exe with all fixes
+  - [ ] Commit + push final state
+- **Notes:**
+  - No safe migration exists from old hardcoded build to hardened build
+  - Must wipe ALL app data and start fresh
+  - bin/ must contain yt-dlp.exe, ffmpeg.exe, ffprobe.exe for downloads

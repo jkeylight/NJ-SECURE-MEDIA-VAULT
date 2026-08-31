@@ -46,11 +46,14 @@ function initializeSecureSession(): void {
     throw new Error('Session key unavailable');
   }
   try {
+    logger.info('initializeSecureSession: setting DB encryption key...');
     DatabaseManager.getInstance().setDatabaseEncryptionKey(Buffer.from(sessionKey));
+    logger.info('initializeSecureSession: key set OK, initializing vault...');
     VaultManager.getInstance().initialize();
     logger.info('Secure session initialized (database unlocked, vault ready)');
   } catch (err: any) {
-    logger.error('Failed to initialize secure session:', redactForLogs(err?.message ?? err));
+    logger.error('Failed to initialize secure session:', err);
+    console.error('INIT SESSION ERROR:', err);
     throw err;
   }
 }
@@ -92,9 +95,8 @@ function createWindow() {
   }
 
   // Only open DevTools in development mode.
-  if (process.argv.includes('--dev')) {
-    mainWindow.webContents.openDevTools();
-  }
+  // Always open DevTools for debugging
+  mainWindow.webContents.openDevTools();
 
   mainWindow.on('closed', () => {
     mainWindow = null;

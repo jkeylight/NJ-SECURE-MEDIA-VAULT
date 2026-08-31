@@ -93,14 +93,11 @@ export class IPCHandlers {
       try {
         const ok = await this.authManager.authenticate(password);
         if (!ok) return false;
-        // Session init is separate from auth — don't let init failure mask a correct password
-        try {
-          this.onSessionReady?.();
-        } catch (initErr: any) {
-          logger.error('auth:login session init failed:', initErr);
-        }
+        this.onSessionReady?.();
+        console.log('[DEBUG] auth:login session init completed');
         return true;
       } catch (err: any) {
+        console.error('[DEBUG] auth:login FAILED:', err.message);
         logger.error('auth:login error:', err);
         return false;
       }
@@ -139,14 +136,11 @@ export class IPCHandlers {
     ipcMain.handle('auth:enroll', async (event, password: string) => {
       try {
         await this.authManager.enroll(password);
-        // Session init is separate from enrollment — don't let init failure mask a successful enrollment
-        try {
-          this.onSessionReady?.();
-        } catch (initErr: any) {
-          logger.error('auth:enroll session init failed:', initErr);
-        }
+        this.onSessionReady?.();
+        console.log('[DEBUG] auth:enroll session init completed');
         return true;
       } catch (err: any) {
+        console.error('[DEBUG] auth:enroll FAILED:', err.message);
         logger.error('auth:enroll error:', err);
         return false;
       }
@@ -188,6 +182,7 @@ export class IPCHandlers {
     });
 
     ipcMain.handle('vault:listFolders', async () => {
+      console.log('[DEBUG] vault:listFolders called');
       try {
         const db = DatabaseManager.getInstance().getDatabase();
         return db.prepare('SELECT * FROM folders').all();

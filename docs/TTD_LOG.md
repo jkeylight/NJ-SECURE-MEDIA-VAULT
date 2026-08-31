@@ -108,3 +108,47 @@ release/Secure Media Vault-1.0.0-Setup.exe
 ```
 - Size: ~528 MB
 - Format: NSIS (Windows installer)
+
+---
+
+## Session: Enrollment & Login Fixes | 2026-08-31
+
+### Test Cycle 1: Auth Test Suite (security/auth.test.ts)
+- **Test File:** src/__tests__/security/auth.test.ts
+- **Objective:** Verify enrollment flow, authentication, and lockout behavior
+- **Execution Result:** PASS (16/16, 19.7s)
+
+### Test Cycle 2: Encryption Test Suite (security/encryption.test.ts)
+- **Test File:** src/__tests__/security/encryption.test.ts
+- **Objective:** Verify AES-256-GCM encryption, key derivation, folder keys
+- **Execution Result:** PASS (18/18, 8.7s)
+
+### Test Cycle 3: Recovery Test Suite (security/recovery.test.ts)
+- **Test File:** src/__tests__/security/recovery.test.ts
+- **Objective:** Verify BIP39 recovery phrase generation and recovery flow
+- **Execution Result:** PASS (11/11, 6.3s)
+
+### Test Cycle 4: SecureDelete Test Suite (security/secureDelete.test.ts)
+- **Test File:** src/__tests__/security/secureDelete.test.ts
+- **Objective:** Verify secure file/folder deletion with Gutmann passes
+- **Execution Result:** PASS (13/13, 13.4s)
+
+### Test Cycle 5: Secrets Regression (regression/secrets.test.ts)
+- **Test File:** src/__tests__/regression/secrets.test.ts
+- **Objective:** Scan source tree for hardcoded credentials, backdoors, leaked secrets
+- **Execution Result:** PASS (4/4, 5.9s)
+
+### Test Cycle 6: Download Queue (download/queue.test.ts)
+- **Test File:** src/__tests__/download/queue.test.ts
+- **Objective:** Verify download queue management
+- **Execution Result:** PASS (13/13, 5.0s)
+
+### Test Cycle 7: Webpack Build
+- **Objective:** Verify all 3 bundles compile
+- **Execution Result:** PASS (main: 9.8s, preload: 1.3s, renderer: 9.8s)
+- **Note:** PostEnrollmentScreen confirmed bundled (grep found enrollment-complete)
+
+### Known UNTESTED:
+- [ ] Full enrollment flow end-to-end in Electron
+- [ ] Login flow after enrollment (correct password to dashboard)
+- [ ] Vault feature functionality after login (folders, files, downloads)
